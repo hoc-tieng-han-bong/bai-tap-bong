@@ -6,7 +6,7 @@ Từ vựng (phần "words" và VOCAB): audio/w/<từ>.mp3 và <từ>-slow.mp3, 
 Giọng nữ SunHi đọc câu 가 và câu đơn, giọng nam InJoon đọc câu 나 và bài compose.
 Bản "-slow" là đọc chậm thật (-35%), không phải tua chậm. File đã có thì bỏ qua.
 """
-import asyncio, json, os, subprocess, sys
+import asyncio, json, os, re, subprocess, sys
 import edge_tts
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
@@ -53,19 +53,22 @@ def concat(parts, out):
 
 async def main():
     jobs, pairs = [], []
-    words = set()
+    words = {}
     for d in data:
         for p in d["parts"]:
-            if p["type"] == "words":
-                words.update(it["ko"] for it in p["items"])
+            if p["type"] in ("words", "translate"):
+                for it in p["items"]:
+                    words[it["ko"]] = it.get("say", it["ko"])
     for b in vocab:
-        words.update(w["ko"] for w in b["words"])
-    for w in sorted(words):
-        jobs.append(say(w, F, "-10%", f"{WOUT}/{w}.mp3"))
-        jobs.append(say(w, F, "-45%", f"{WOUT}/{w}-slow.mp3"))
+        for w in b["words"]:
+            words[w["ko"]] = w.get("say", w["ko"])
+    for ko, text in sorted(words.items()):
+        name = re.sub(r"[.?!,]", "", ko).strip()
+        jobs.append(say(text, F, "-10%", f"{WOUT}/{name}.mp3"))
+        jobs.append(say(text, F, "-45%", f"{WOUT}/{name}-slow.mp3"))
     for d in data:
         for p in d["parts"]:
-            if p["type"] == "words":
+            if p["type"] in ("words", "translate"):
                 continue
             if p["type"] == "compose":
                 if p.get("say"):
