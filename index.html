@@ -124,12 +124,12 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 .jump{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px;scrollbar-width:thin}
 .jchip{flex:none;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
 .jchip b{color:var(--acc2)}
-#toTop{position:fixed;right:18px;bottom:22px;z-index:30;width:52px;height:52px;border-radius:26px;border:0;background:var(--ink);color:#fff;font-size:22px;box-shadow:0 4px 14px rgba(0,0,0,.2);display:none}
+#toTop{position:fixed;right:max(18px,calc((100vw - 1000px)/2 - 64px));bottom:22px;z-index:30;width:52px;height:52px;border-radius:26px;border:0;background:var(--ink);color:#fff;font-size:22px;box-shadow:0 4px 14px rgba(0,0,0,.2);display:none}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b2c"></script>
-<script src="content.js?v=b2c"></script>
+<script src="config.js?v=b2d"></script>
+<script src="content.js?v=b2d"></script>
 </head>
 <body>
 <header><div class="hin">
