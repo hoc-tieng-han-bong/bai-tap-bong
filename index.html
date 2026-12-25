@@ -103,12 +103,15 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .cells.wide{grid-template-columns:repeat(var(--nc,2),minmax(0,1fr))}
 .cells.few{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:560px){.cells.wide{grid-template-columns:minmax(0,1fr)}.cells.few{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.dayhead{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;text-align:left;background:none;border:0;padding:0}
+.dayhead{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:none;border:0;padding:0}
 .dayhead .dt{font-size:22px;font-weight:700;flex:1 1 200px}
-.dayhead .chev{font-size:18px;color:var(--mute);transition:transform .2s}
-.dayhead[aria-expanded=false] .chev{transform:rotate(-90deg)}
-.dayc.closed{padding:14px 22px;background:#FCFAF6}
-.dayc.closed .dt{font-size:18px;color:var(--mute)}
+.dayhead .pm{width:38px;height:38px;border-radius:19px;background:var(--acc-bg);color:var(--acc2);display:grid;place-items:center;flex:none;transition:transform .2s,background .2s}
+.dayhead[aria-expanded=true] .pm{transform:rotate(180deg);background:var(--acc);color:#fff}
+.dayc.closed:hover{border-color:var(--acc)}
+.dayhead .num{width:44px;height:44px;border-radius:12px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.dayc{scroll-margin-top:80px}
+.dayc.closed{padding:14px 22px}
+.dayc.closed .dt{font-size:18px}
 .reveal{margin-top:8px;background:var(--acc-bg);border-radius:10px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .reveal .wko{font-size:20px}
 .rule2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 14px}
@@ -116,8 +119,8 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .rule2 b{font-size:19px;color:var(--acc2);display:block}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b2a"></script>
-<script src="content.js?v=b2a"></script>
+<script src="config.js?v=b2b"></script>
+<script src="content.js?v=b2b"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -305,11 +308,10 @@ function padTools(key){
 let mode = 'S', tab = 'hw';
 let vocQ = '';
 // Buổi nào đang mở (gập/mở). Mặc định chỉ mở buổi mới nhất.
-let OPEN = {};
-try { OPEN = JSON.parse(localStorage.getItem('bong-open') || '{}'); } catch (e) {}
-const newestHw = DAYS.length ? DAYS[DAYS.length-1].id : null, newestVo = VOCAB.length ? VOCAB[VOCAB.length-1].id : null;
-const isOpen = (k, newest) => OPEN[k] !== undefined ? OPEN[k] : k.endsWith(':' + newest);
-function setOpen(k, v){ OPEN[k] = v; try { localStorage.setItem('bong-open', JSON.stringify(OPEN)); } catch (e) {} }
+// Mục lục: mặc định mọi buổi đều thu gọn, bấm ＋ để mở, − để thu lại.
+const OPEN = {};
+const isOpen = k => !!OPEN[k];
+function setOpen(k, v){ OPEN[k] = v; }
 const isTeacher = () => mode === 'T';
 const submitted = d => get('submit:' + d);
 const fmtTime = t => new Date(t).toLocaleString('vi-VN', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'});
@@ -329,13 +331,7 @@ function progress(day){
 
 /* ---------- Thanh chọn buổi ---------- */
 function renderStrip(){
-  const st = $('#strip');
-  if (tab === 'hw') st.innerHTML = DAYS.slice().reverse().map(d => {
-    const s = submitted(d.id); const graded = get('graded:' + d.id);
-    return `<button class="pill" data-day="${d.id}" aria-current="${isOpen('hw:' + d.id, newestHw)}">${esc(d.label)}${s ? (isTeacher() && !graded ? ' <span class="dot" title="Em đã nộp, chưa chữa"></span>' : ' ✓') : ''}</button>`;
-  }).join('') + '<span class="status" id="saveState"></span>';
-  else if (tab === 'vo') st.innerHTML = VOCAB.slice().reverse().map(b => `<button class="pill" data-voc="${b.id}" aria-current="${isOpen('vo:' + b.id, newestVo)}">${esc(b.label)}</button>`).join('') + '<span class="status" id="saveState"></span>';
-  else st.innerHTML = '<span class="status" id="saveState"></span>';
+  $('#strip').innerHTML = '<span class="status" id="saveState"></span>';
   showStatus();
 }
 
@@ -429,16 +425,16 @@ function choiceItem(day, part, it, i){
 function renderHw(){
   const main = $('#main');
   if (!DAYS.length) { main.innerHTML = '<section class="card empty"><div class="big">📭</div>Chưa có bài.</section>'; return; }
-  main.innerHTML = DAYS.slice().reverse().map(dayHtml).join('');
+  main.innerHTML = `<section class="card"><h1 style="margin:0">✏️ Bài tập về nhà</h1><p class="cnt" style="margin:4px 0 0">Bấm vào từng buổi để mở hoặc thu gọn.</p></section>` + DAYS.map(dayHtml).join('');
   mountPads(main); showStatus();
 }
 function dayHtml(day){
-  const open = isOpen('hw:' + day.id, newestHw);
+  const open = isOpen('hw:' + day.id);
   const [a, b] = progress(day); const sub = submitted(day.id);
   const head = `<button class="dayhead" data-toggle="hw:${day.id}" aria-expanded="${open}">
-      <span class="kick" style="flex-basis:100%">${esc(day.label)} · ${esc(day.date)}</span>
-      <span class="dt">${esc(day.title)}</span>
-      <span class="cnt" data-prog="${day.id}">${a}/${b}${sub ? ' · ✓ đã nộp' : ''}</span><span class="chev" aria-hidden="true">▾</span></button>`;
+      <span class="num">${esc(day.label.replace(/\D+/g, ''))}</span>
+      <span style="flex:1 1 200px"><span class="kick" style="display:block">${esc(day.label)} · ${esc(day.date)}</span><span class="dt" style="display:block">${esc(day.title)}</span></span>
+      <span class="cnt" data-prog="${day.id}">${a}/${b}${sub ? ' · ✓ đã nộp' : ''}${isTeacher() && sub && !get('graded:' + day.id) ? ' <span class="dot"></span>' : ''}</span><span class="pm" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
   if (!open) return `<section class="card dayc closed" id="day-${day.id}">${head}</section>`;
   let html = `<section class="card dayc" id="day-${day.id}">${head}
     <div class="hint"><span>🎧 Nghe</span><span>✏️ Viết</span><span>🎤 Nói theo</span></div>
@@ -510,13 +506,13 @@ function renderVocab(){
   const q = vocQ.trim().toLowerCase();
   const match = w => !q || w.ko.includes(q) || (w.vi || '').toLowerCase().includes(q);
   const total = VOCAB.reduce((s, b) => s + b.words.length, 0);
-  let html = `<section class="card"><div class="row"><h1 style="margin:0">📚 Kho từ vựng</h1><span class="sp"></span><span class="cnt">${total} từ</span></div>
+  let html = `<section class="card"><div class="row"><h1 style="margin:0">📚 Kho từ vựng</h1><span class="sp"></span><span class="cnt">${total} từ</span></div><p class="cnt" style="margin:4px 0 0">Bấm vào từng buổi để mở hoặc thu gọn.</p>
     <div style="margin-top:10px"><input class="search" id="vocSearch" type="search" placeholder="🔍 Tìm từ (tiếng Hàn hoặc tiếng Việt)" value="${esc(vocQ)}"></div></section>`;
   let shown = 0;
-  for (const b of VOCAB.slice().reverse()) {
+  for (const b of VOCAB) {
     const ws = b.words.filter(match); if (!ws.length) continue; shown += ws.length;
-    const open = q ? true : isOpen('vo:' + b.id, newestVo);
-    const head = `<button class="dayhead" data-toggle="vo:${b.id}" aria-expanded="${open}"><span class="kick" style="flex-basis:100%">${esc(b.label)}${b.date ? ' · ' + esc(b.date) : ''}</span><span class="dt">${esc(b.title)}</span><span class="cnt">${ws.length} từ</span><span class="chev" aria-hidden="true">▾</span></button>`;
+    const open = q ? true : isOpen('vo:' + b.id);
+    const head = `<button class="dayhead" data-toggle="vo:${b.id}" aria-expanded="${open}"><span class="num">${esc(b.label.replace(/\D+/g, ''))}</span><span style="flex:1 1 200px"><span class="kick" style="display:block">${esc(b.label)}${b.date ? ' · ' + esc(b.date) : ''}</span><span class="dt" style="display:block">${esc(b.title)}</span></span><span class="cnt">${ws.length} từ</span><span class="pm" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
     if (!open) { html += `<section class="card dayc closed" id="voc-${b.id}">${head}</section>`; continue; }
     let g = null, inner = '';
     for (const w of ws) {
@@ -587,7 +583,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.day) { setOpen('hw:' + b.dataset.day, true); render(); const el = document.getElementById('day-' + b.dataset.day); el && el.scrollIntoView({behavior: 'smooth'}); return; }
   if (b.dataset.voc) { setOpen('vo:' + b.dataset.voc, true); render(); const el = document.getElementById('voc-' + b.dataset.voc); el && el.scrollIntoView({behavior: 'smooth'}); return; }
-  if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const el = b.closest('section'); const id = el && el.id; const n = id && document.getElementById(id); n && !cur && n.scrollIntoView({behavior: 'smooth'}); return; }
+  if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const el = b.closest('section'); const id = el && el.id; const n = id && document.getElementById(id); n && n.scrollIntoView({block: 'start'}); return; }
   if (b.dataset.reveal) { const box = document.querySelector(`[data-rbox="${CSS.escape(b.dataset.reveal)}"]`); if (box) box.hidden = !box.hidden; return; }
   if (b.dataset.word) { const slow = !!b.dataset.slow; playSrc(wordSrc(b.dataset.word, slow), b.classList.contains('play') ? b : null, b.dataset.word, slow ? 0.5 : 0.85); count(b.dataset.count); return; }
   if (b.dataset.rec) { toggleRec(b); return; }
