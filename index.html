@@ -117,10 +117,19 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .rule2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 14px}
 .rule2 div{background:var(--acc-bg);border-radius:12px;padding:10px 14px}
 .rule2 b{font-size:19px;color:var(--acc2);display:block}
+.dayw{display:flex;flex-direction:column;gap:16px}
+.dayc.stick{position:sticky;top:var(--hh,0px);z-index:10;box-shadow:0 4px 14px rgba(60,40,20,.08);padding:12px 18px}
+.dayc.stick .dt{font-size:18px}
+section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
+.jump{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px;scrollbar-width:thin}
+.jchip{flex:none;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.jchip b{color:var(--acc2)}
+#toTop{position:fixed;right:18px;bottom:22px;z-index:30;width:52px;height:52px;border-radius:26px;border:0;background:var(--ink);color:#fff;font-size:22px;box-shadow:0 4px 14px rgba(0,0,0,.2);display:none}
+#toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b2b"></script>
-<script src="content.js?v=b2b"></script>
+<script src="config.js?v=b2c"></script>
+<script src="content.js?v=b2c"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -136,6 +145,7 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
   <div class="strip" id="strip"></div>
   <main id="main" style="display:flex;flex-direction:column;gap:16px"><section class="card">Đang tải…</section></main>
 </div>
+<button id="toTop" aria-label="Lên đầu trang" title="Lên đầu trang">⬆</button>
 <div class="dlg" id="pinDlg" role="dialog" aria-modal="true" aria-labelledby="pinT">
   <div><h2 id="pinT">Chị chữa bài</h2>
   <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" aria-label="Mã PIN" placeholder="PIN">
@@ -436,8 +446,10 @@ function dayHtml(day){
       <span style="flex:1 1 200px"><span class="kick" style="display:block">${esc(day.label)} · ${esc(day.date)}</span><span class="dt" style="display:block">${esc(day.title)}</span></span>
       <span class="cnt" data-prog="${day.id}">${a}/${b}${sub ? ' · ✓ đã nộp' : ''}${isTeacher() && sub && !get('graded:' + day.id) ? ' <span class="dot"></span>' : ''}</span><span class="pm" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
   if (!open) return `<section class="card dayc closed" id="day-${day.id}">${head}</section>`;
-  let html = `<section class="card dayc" id="day-${day.id}">${head}
-    <div class="hint"><span>🎧 Nghe</span><span>✏️ Viết</span><span>🎤 Nói theo</span></div>
+  const jump = `<div class="jump">${day.parts.map((p, pi) => `<button class="jchip" data-jump="${day.id}-${p.id}"><b>${pi+1}</b> ${esc(p.title)}</button>`).join('')}</div>`;
+  let html = `<div class="dayw" id="day-${day.id}"><section class="card dayc stick">${head}${jump}</section>
+  <section class="card">
+    <div class="hint" style="margin-top:0"><span>🎧 Nghe</span><span>✏️ Viết</span><span>🎤 Nói theo</span></div>
     ${isTeacher() ? `<div class="banner ${sub ? 'ok' : 'wait'}">${sub ? '📬 Em đã nộp lúc ' + fmtTime(sub.at) : 'Em chưa nộp bài.'}</div>${reviewList(day)}` : (sub ? `<div class="banner ok">✓ Đã nộp. Chị sẽ chữa bài.</div>` : '')}
   </section>`;
   day.parts.forEach((part, pi) => {
@@ -463,7 +475,7 @@ function dayHtml(day){
   html += `<div class="foot"><span class="status" style="margin:0" data-save2></span>
     ${isTeacher()
       ? `<span class="row">${sub ? `<button class="btn" data-reopen="${day.id}">Cho em sửa lại</button>` : ''}<button class="btn tprimary" style="min-height:48px;padding:0 20px" data-graded="${day.id}">${get('graded:' + day.id) ? '✓ Đã chữa xong' : 'Chữa xong'}</button></span>`
-      : `<button class="btn primary" data-submit="${day.id}" ${sub ? 'disabled' : ''}>${sub ? '✓ Đã nộp' : '📤 Nộp bài ' + esc(day.label)}</button>`}</div>`;
+      : `<button class="btn primary" data-submit="${day.id}" ${sub ? 'disabled' : ''}>${sub ? '✓ Đã nộp' : '📤 Nộp bài ' + esc(day.label)}</button>`}</div></div>`;
   return html;
 }
 function reviewList(day){
@@ -521,7 +533,7 @@ function renderVocab(){
         <span class="wko ko">${esc(w.ko)}</span>${w.pr ? `<span class="wpr ko">${esc(w.pr)}</span>` : ''}<span class="cnt" style="color:var(--ink)">${esc(w.vi)}</span></div>`;
     }
     inner = g !== null ? inner + '</div>' : `<div class="vgrid">${inner}</div>`;
-    html += `<section class="card dayc" id="voc-${b.id}">${head}<div style="margin-top:10px">${inner}</div></section>`;
+    html += `<div class="dayw" id="voc-${b.id}"><section class="card dayc stick">${head}</section><section class="card">${inner}</section></div>`;
   }
   if (!shown) html += '<section class="card empty"><div class="big">🤔</div>Chưa học từ này.</section>';
   main.innerHTML = html;
@@ -583,7 +595,9 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.day) { setOpen('hw:' + b.dataset.day, true); render(); const el = document.getElementById('day-' + b.dataset.day); el && el.scrollIntoView({behavior: 'smooth'}); return; }
   if (b.dataset.voc) { setOpen('vo:' + b.dataset.voc, true); render(); const el = document.getElementById('voc-' + b.dataset.voc); el && el.scrollIntoView({behavior: 'smooth'}); return; }
-  if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const el = b.closest('section'); const id = el && el.id; const n = id && document.getElementById(id); n && n.scrollIntoView({block: 'start'}); return; }
+  if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const id = (k.startsWith('hw:') ? 'day-' : 'voc-') + k.slice(3); const n = document.getElementById(id); n && n.getBoundingClientRect().top < 0 && n.scrollIntoView({block: 'start'}); return; }
+  if (b.dataset.jump) { const n = document.getElementById(b.dataset.jump); n && n.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  if (b.id === 'toTop') { scrollTo({top: 0, behavior: 'smooth'}); return; }
   if (b.dataset.reveal) { const box = document.querySelector(`[data-rbox="${CSS.escape(b.dataset.reveal)}"]`); if (box) box.hidden = !box.hidden; return; }
   if (b.dataset.word) { const slow = !!b.dataset.slow; playSrc(wordSrc(b.dataset.word, slow), b.classList.contains('play') ? b : null, b.dataset.word, slow ? 0.5 : 0.85); count(b.dataset.count); return; }
   if (b.dataset.rec) { toggleRec(b); return; }
@@ -646,6 +660,9 @@ const tryPin = () => { if ($('#pinIn').value === String(CFG.teacherPin)) { try {
 $('#pinOk').onclick = tryPin; $('#pinIn').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); if (e.key === 'Escape') $('#pinDlg').classList.remove('open'); });
 window.addEventListener('hashchange', () => { const before = tab; route(); if (before !== tab) render(); });
 
+function setHH(){ const h = $('header'); const v = getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0; document.documentElement.style.setProperty('--hh', v + 'px'); }
+addEventListener('resize', setHH); setHH();
+addEventListener('scroll', () => $('#toTop').classList.toggle('show', scrollY > 500), { passive: true });
 route(); render();
 if (S.remote) { pull().then(() => render()); setInterval(() => { if (!document.hidden) pull(); }, 15000); }
 }
