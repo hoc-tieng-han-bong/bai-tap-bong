@@ -13,7 +13,7 @@ window.DAYS = [
   id: "d1",
   label: "Buổi 1",
   date: "18/12",
-  title: "Bảng chữ cái",
+  title: "Bảng chữ cái: luyện viết, đọc, đánh vần và 받침",
   parts: [
     {
       id: "p1", type: "words",
@@ -71,7 +71,7 @@ window.DAYS = [
   id: "d2",
   label: "Buổi 2",
   date: "24/12",
-  title: "Chào hỏi, giới thiệu bản thân",
+  title: "Chào hỏi và giới thiệu bản thân",
   parts: [
     {
       id: "p1", type: "words", cells: 2, wide: true, ghost: false,
@@ -199,7 +199,7 @@ window.LESSONS = [
 // word: {ko, vi, emo, pr}. Nghe dùng audio/w/<từ>.mp3.
 window.VOCAB = [
 {
-  id: "b1", label: "Buổi 1", title: "Bảng chữ cái", date: "18/12",
+  id: "b1", label: "Buổi 1", title: "Bảng chữ cái: luyện viết, đọc, đánh vần và 받침", date: "18/12",
   words: [
     {ko:"오이", vi:"dưa chuột", emo:"🥒"},
     {ko:"우유", vi:"sữa", emo:"🥛"},
@@ -242,7 +242,7 @@ window.VOCAB = [
   ]
 },
 {
-  id: "b2", label: "Buổi 2", title: "Chào hỏi, giới thiệu bản thân", date: "24/12",
+  id: "b2", label: "Buổi 2", title: "Chào hỏi và giới thiệu bản thân", date: "24/12",
   words: [
     {g:"Chào hỏi", ko:"안녕하세요", vi:"xin chào (thân thiện)", emo:"👋"},
     {g:"Chào hỏi", ko:"안녕하십니까", vi:"xin chào (trang trọng)", emo:"🙇"},
