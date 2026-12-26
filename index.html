@@ -128,13 +128,13 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=c14"></script>
-<script src="content.js?v=c14"></script>
-<link rel="stylesheet" href="lecture.css?v=c14">
-<script src="lecture.js?v=c14"></script>
-<link rel="stylesheet" href="home.css?v=c14">
-<script src="lich.js?v=c14"></script>
-<script src="home.js?v=c14"></script>
+<script src="config.js?v=c15"></script>
+<script src="content.js?v=c15"></script>
+<link rel="stylesheet" href="lecture.css?v=c15">
+<script src="lecture.js?v=c15"></script>
+<link rel="stylesheet" href="home.css?v=c15">
+<script src="lich.js?v=c15"></script>
+<script src="home.js?v=c15"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -692,9 +692,9 @@ document.addEventListener('input', e => {
 function homeInfo(){
   const day = DAYS[DAYS.length - 1], Lx = window.Lecture || {}, tasks = [];
   const openHw = d => { history.pushState(null, '', '#bai-tap'); history.pushState({ d: d.id }, '', '#bai-tap'); tab = 'hw'; showDay(d.id); };
-  if (day) { const [a, b] = progress(day), ok = !!submitted(day.id); tasks.push({ name: 'Bài tập ' + day.label, sub: ok ? 'Đã nộp' : a >= b ? 'Làm xong rồi, nhớ nộp bài nhé' : String(day.title).replace(/^[\uac00-\ud7a3\s]+:\s*/, '') + ` · ${b} câu`, pct: ok ? 1 : a / b * .999, ok, btn: a >= b ? 'Nộp bài' : 'Làm bài tập', go: () => openHw(day) }); }
+  if (day) { const [a, b] = progress(day), ok = !!submitted(day.id); tasks.push({ name: 'Bài tập ' + day.label, sub: ok ? 'Đã nộp' : a >= b ? 'Làm xong rồi, nhớ nộp bài nhé' : String(day.title).replace(/^[\uac00-\ud7a3\s]+:\s*/, '') , num: `${a}/${b} câu`, pct: ok ? 1 : a / b * .999, ok, btn: a >= b ? 'Nộp bài' : 'Làm bài tập', go: () => openHw(day) }); }
   const w = Lx.signed && Lx.signed() && Lx.work && Lx.work();
-  if (w) tasks.push({ name: 'Sách bài tập Buổi ' + w.n, sub: w.ok ? 'Đã nộp' : w.done >= w.total ? 'Làm xong rồi, nhớ nộp bài nhé' : w.total + ' trang chị giao', pct: w.ok ? 1 : w.done / w.total * .999, ok: w.ok, btn: w.done >= w.total ? 'Nộp bài' : 'Làm bài tập', go: () => visit('wb', 'sach-bai-tap') });
+  if (w) tasks.push({ name: 'Sách bài tập Buổi ' + w.n, sub: w.ok ? 'Đã nộp' : w.done >= w.total ? 'Làm xong rồi, nhớ nộp bài nhé' : 'Các trang chị đã giao', num: `${w.done}/${w.total} trang`, pct: w.ok ? 1 : w.done / w.total * .999, ok: w.ok, btn: w.done >= w.total ? 'Nộp bài' : 'Làm bài tập', go: () => visit('wb', 'sach-bai-tap') });
   return { tasks, task: tasks.find(x => !x.ok) || { btn: 'Ôn từ vựng', go: () => visit('vo', 'tu-vung') }, due: window.Lich ? Lich.due() : '' };
 }
 window.HomeSync = () => { if (tab === 'ho') Home.update(homeInfo()); };

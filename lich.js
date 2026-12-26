@@ -55,5 +55,5 @@ document.addEventListener('click', e => { const b = e.target.closest('#lich butt
 document.addEventListener('change', e => { if (e.target.matches('#lich [data-c="khac"]')) { hour = e.target.value; err = ''; draw(); } });
 document.addEventListener('keydown', e => { if (!pop || !e.target.closest('#lich')) return; if (e.key === 'Escape') { close(); draw(); } else if (e.key === 'Enter' && e.target.id === 'llink') { act.luu(); draw(); } });
 setInterval(() => { if (!document.hidden && window.HomeSync) window.HomeSync(); }, 20000);
-window.Lich = { draw, due: () => { const n = next(); return n ? `Hạn: trước ${hm(n)}, ${ymd(new Date(n)) === ymd(new Date()) ? 'hôm nay' : dm(new Date(n))}` : ''; } };
+window.Lich = { draw, due: () => { const n = next(); return n ? `${hm(n)}, ${ymd(new Date(n)) === ymd(new Date()) ? 'hôm nay' : dm(new Date(n))}` : ''; } };
 })();
