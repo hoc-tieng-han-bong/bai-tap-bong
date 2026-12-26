@@ -106,3 +106,13 @@ body.pen .wrap{padding-bottom:110px}body.pen #toTop{bottom:76px}
 .tocl{display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:0 0 12px 12px;box-shadow:0 12px 24px rgba(0,0,0,.12);padding:6px 10px 10px;max-height:70vh;overflow:auto}.tocb[aria-expanded=true]+.tocl{display:block}
 .dpart.card[id]{scroll-margin-top:calc(var(--hh,0px) + 58px)}.words.two{column-gap:28px}.w.side{grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:8px 18px}}
 @media(max-width:640px){.words.two,.w.side{grid-template-columns:minmax(0,1fr)}.words.two .w:nth-child(2){border-top:1px solid #F0F0F2}.side .sp{flex:0 0 0}.side .wnm{flex:1 1 60%}#penbar button{padding:0 11px}}
+/* ----- Mở một buổi: tên bài nổi nhất trang ----- */
+.dtopbar,.dtitle{margin-inline:calc((min(1200px,100vw - 56px) - 100%)/-2)}
+.dtopbar{display:flex;justify-content:space-between;align-items:center;gap:12px}.dback{border:0;background:none;padding:0;min-height:42px;font-size:14px;font-weight:600;color:var(--mute)}.dback:hover{color:var(--ink)}
+#main>.dayw{margin-top:0}.dtitle{border-bottom:1px solid var(--line);padding-bottom:18px}.dtitle h1{font-size:34px;line-height:1.25;font-weight:700;letter-spacing:-.015em;margin:12px 0 8px;text-wrap:balance}
+.dtitle p{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin:0;font-size:14px;color:var(--mute)}
+.toct{display:none;margin:0 0 10px;padding:0 4px 10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4;font-weight:600}.toct b{display:block;color:var(--acc);font-weight:700}.past .toct{display:block}
+@media(max-width:960px){.dtopbar,.dtitle{margin-inline:0}.dtitle{border:0;padding-bottom:0}.dtitle h1{font-size:28px}
+.tocb{height:52px}.toct{position:absolute;left:0;right:22px;top:5px;border:0;padding:0;margin:0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.toct b{display:inline}.past .tocb{padding-top:19px}
+.dpart.card[id]{scroll-margin-top:calc(var(--hh,0px) + 64px)}}
+@media(max-width:640px){.dtitle h1{font-size:24px}}

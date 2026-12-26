@@ -128,10 +128,10 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=c7"></script>
-<script src="content.js?v=c7"></script>
-<link rel="stylesheet" href="lecture.css?v=c7">
-<script src="lecture.js?v=c7"></script>
+<script src="config.js?v=c8"></script>
+<script src="content.js?v=c8"></script>
+<link rel="stylesheet" href="lecture.css?v=c8">
+<script src="lecture.js?v=c8"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -449,7 +449,10 @@ function choiceItem(day, part, it, i){
 function renderHw(){
   const main = $('#main');
   if (!DAYS.length) { main.innerHTML = '<section class="card empty"><div class="big">📭</div>Chưa có bài.</section>'; return; }
-  main.innerHTML = `<div class="lt"><h1>Bài tập</h1><button class="modeb ${isTeacher() ? 'on' : ''}" data-mode="1">${isTeacher() ? '✓ Đang chữa bài, bấm để thoát' : 'Chị chữa bài'}</button></div><div class="days">${[...DAYS].reverse().map(dayHtml).join('')}</div>`;
+  const teach = `<button class="modeb ${isTeacher() ? 'on' : ''}" data-mode="1">${isTeacher() ? '✓ Đang chữa bài, bấm để thoát' : 'Chị chữa bài'}</button>`;
+  const day = DAYS.find(d => isOpen('hw:' + d.id));
+  main.innerHTML = day ? `<div class="dtopbar"><button class="dback" data-toggle="hw:${day.id}" aria-expanded="true">‹ Tất cả các buổi</button>${teach}</div>${dayHtml(day)}`
+    : `<div class="lt"><h1>Bài tập</h1>${teach}</div><div class="days">${[...DAYS].reverse().map(dayHtml).join('')}</div>`;
   mountPads(main); showStatus();
 }
 // "24/12" -> "24 tháng 12 (T5)". Năm lấy năm gần nhất không ở tương lai xa.
@@ -461,9 +464,9 @@ function dayHtml(day){
   const sub = submitted(day.id);
   const head = `<button class="dayhead" data-toggle="hw:${day.id}" aria-expanded="${open}"><span class="lpill">${esc(day.label)}</span><span class="ln"><strong>${esc(day.title)}</strong><em><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>${niceDate(day.date)}</em></span><span class="dprog" data-prog="${day.id}">${progHtml(day)}</span><svg class="pm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>`;
   if (!open) return `<section class="card dayc closed" id="day-${day.id}">${head}</section>`;
-  const toc = `<nav class="toc" aria-label="Mục lục ${esc(day.label)}"><button class="tocb" data-toc aria-expanded="false"><b></b><span></span><i></i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+  const toc = `<nav class="toc" aria-label="Mục lục ${esc(day.label)}"><p class="toct"><b>${esc(day.label)}</b> <span>${esc(day.title)}</span></p><button class="tocb" data-toc aria-expanded="false"><b></b><span></span><i></i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
     <div class="tocl">${day.parts.map((p, pi) => `<button data-jump="${day.id}-${p.id}"><b>${pi+1}</b><span>${esc(p.title)}</span>${ppHtml(day, p)}</button>`).join('')}</div></nav>`;
-  let html = `<div class="dayw" id="day-${day.id}"><section class="card dayc">${head}</section><div class="dgrid">${toc}<div class="dmain">
+  let html = `<div class="dayw" id="day-${day.id}"><div class="dtitle"><span class="lpill">${esc(day.label)}</span><h1>${esc(day.title)}</h1><p><span>${niceDate(day.date)}</span><span class="dprog" data-prog="${day.id}">${progHtml(day)}</span></p></div><div class="dgrid">${toc}<div class="dmain">
   <section class="card dtop">
     <div class="hint" style="margin-top:0"><span>▶ Nghe</span><span>🐢 Nghe chậm</span><span>🎤 Nói theo</span></div>
     ${isTeacher() ? `<div class="banner ${sub ? 'ok' : 'wait'}">${sub ? '📬 Em đã nộp lúc ' + fmtTime(sub.at) : 'Em chưa nộp bài.'}</div>${reviewList(day)}` : (sub ? `<div class="banner ok">✓ Đã nộp. Chị sẽ chữa bài.</div>` : '')}
@@ -601,6 +604,7 @@ function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab !
 // Mục đang xem: tô cam trong mục lục
 function spy(force){
   document.querySelectorAll('.dgrid').forEach(g => {
+    const h = g.parentElement.querySelector('.dtitle h1'); g.classList.toggle('past', !!h && h.getBoundingClientRect().bottom < (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh')) || 0) + 8);
     let cur = null; const line = innerHeight * .35;
     for (const s of g.querySelectorAll('.dpart')) { if (!cur || s.getBoundingClientRect().top <= line) cur = s; else break; }
     if (!cur || (g.dataset.cur === cur.id && force !== true)) return; g.dataset.cur = cur.id;
@@ -620,9 +624,15 @@ function count(k){ if (!k || isTeacher()) return; const w = get('work:' + k) || 
 /* ---------- Sự kiện ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.day) { setOpen('hw:' + b.dataset.day, true); render(); const el = document.getElementById('day-' + b.dataset.day); el && el.scrollIntoView({behavior: 'smooth'}); return; }
+  if (b.dataset.day) { showDay(b.dataset.day); return; }
   if (b.dataset.voc) { setOpen('vo:' + b.dataset.voc, true); render(); const el = document.getElementById('voc-' + b.dataset.voc); el && el.scrollIntoView({behavior: 'smooth'}); return; }
-  if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const id = (k.startsWith('hw:') ? 'day-' : 'voc-') + k.slice(3); const n = document.getElementById(id); n && n.getBoundingClientRect().top < 0 && n.scrollIntoView({block: 'start'}); return; }
+  if (b.dataset.toggle && b.dataset.toggle.startsWith('hw:')) { // mở một buổi như một trang riêng, nút Back của máy cũng quay lại được
+    const id = b.dataset.toggle.slice(3);
+    if (isOpen('hw:' + id)) { if (history.state && history.state.d === id) history.back(); else showDay(null); }
+    else { history.pushState({ d: id }, '', '#bai-tap'); showDay(id); }
+    return;
+  }
+  if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const id = 'voc-' + k.slice(3); const n = document.getElementById(id); n && n.getBoundingClientRect().top < 0 && n.scrollIntoView({block: 'start'}); return; }
   if ('toc' in b.dataset) { b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); return; }
   if (b.dataset.jump) { const tb = b.closest('.toc') && b.closest('.toc').querySelector('.tocb'); tb && tb.setAttribute('aria-expanded', 'false'); const n = document.getElementById(b.dataset.jump); n && n.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
   if (b.dataset.mode) { toggleMode(); return; }
@@ -695,6 +705,8 @@ const toggleMode = () => {
 $('#pinNo').onclick = () => $('#pinDlg').classList.remove('open');
 const tryPin = () => { if ($('#pinIn').value === String(CFG.teacherPin)) { try { sessionStorage.setItem('bong-t', '1'); } catch (e) {} $('#pinDlg').classList.remove('open'); mode = 'T'; render(); } else $('#pinErr').hidden = false; };
 $('#pinOk').onclick = tryPin; $('#pinIn').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); if (e.key === 'Escape') $('#pinDlg').classList.remove('open'); });
+function showDay(id){ DAYS.forEach(d => setOpen('hw:' + d.id, d.id === id)); render(); scrollTo(0, 0); }
+window.addEventListener('popstate', e => { const before = tab; route(); if (tab === 'hw') showDay(e.state && e.state.d); else if (before !== tab) render(); });
 window.addEventListener('hashchange', () => { const before = tab; route(); if (before !== tab) render(); });
 
 function setHH(){ const h = $('header'); const v = getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0; document.documentElement.style.setProperty('--hh', v + 'px'); }
