@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light;--bg:#FAF7F2;--card:#fff;--ink:#2A2620;--mute:#7A7266;--line:#ECE6DC;--line2:#DCD3C5;--acc:#E8724A;--acc2:#C4532D;--acc-bg:#FDF0EA;--blue:#3D6FD9;--tred:#D0342C;--ok:#2E8B57;--ok-bg:#E9F6EE;--warn:#B4540A;--warn-bg:#FDF1E7}
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#111;--mute:#5B5B63;--line:#E4E4E7;--line2:#D4D4D8;--acc:#D9481C;--acc2:#C23C14;--acc-bg:#FDF0EA;--soft:#F5F5F6;--blue:#3D6FD9;--tred:#D0342C;--ok:#1E7A46;--ok-bg:#EDF7F1;--warn:#B4540A;--warn-bg:#FDF1E7}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 .ko{font-family:"Noto Sans KR","Be Vietnam Pro",sans-serif}
 button{font:inherit;cursor:pointer;color:inherit}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-header{position:sticky;top:0;z-index:20;background:rgba(250,247,242,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .hin{max-width:1000px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:10px 16px}
 .brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px}
 .brand .logo{font-size:26px}
@@ -34,7 +34,7 @@ h1{font-size:26px;line-height:1.2;margin:2px 0 4px}
 h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .kick{font-size:13px;color:var(--acc2);font-weight:600}
 .hint{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:14px;color:var(--mute)}
-.hint span{background:var(--bg);border-radius:10px;padding:6px 10px}
+.hint span{background:var(--soft);border-radius:10px;padding:6px 10px}
 .grp{margin:18px 0 8px;font-size:14px;font-weight:600;color:var(--acc2);background:var(--acc-bg);display:inline-block;border-radius:8px;padding:4px 10px}
 .grp:first-of-type{margin-top:6px}
 .words{display:flex;flex-direction:column;gap:12px}
@@ -73,7 +73,7 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .tnote{font-size:14px;color:var(--tred);white-space:pre-line}
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .banner{border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px}
-.banner.ok{background:var(--ok-bg);color:var(--ok)}.banner.wait{background:var(--bg);color:var(--mute)}
+.banner.ok{background:var(--ok-bg);color:var(--ok)}.banner.wait{background:var(--soft);color:var(--mute)}
 .empty{text-align:center;padding:40px 20px;color:var(--mute)}
 .empty .big{font-size:44px}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -128,20 +128,24 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b2d"></script>
-<script src="content.js?v=b2d"></script>
+<script src="config.js?v=c3"></script>
+<script src="content.js?v=c3"></script>
+<link rel="stylesheet" href="lecture.css?v=c3">
+<script src="lecture.js?v=c3"></script>
 </head>
 <body>
 <header><div class="hin">
   <div class="brand"><span class="logo" aria-hidden="true">🐻</span><span>Tiếng Hàn của Bong</span></div>
   <div class="tabs" role="group" aria-label="Trang">
-    <button id="tabHw" aria-pressed="true">✏️ Bài tập</button>
-    <button id="tabLi" aria-pressed="false">🎧 Luyện nghe</button>
-    <button id="tabVo" aria-pressed="false">📚 Từ vựng</button>
+    <button id="tabLe" aria-pressed="false">Bài giảng</button>
+    <button id="tabHw" aria-pressed="true">Bài tập</button>
+    <button id="tabWb" aria-pressed="false">Sách bài tập</button>
+    <button id="tabLi" aria-pressed="false">Luyện nghe</button>
+    <button id="tabVo" aria-pressed="false">Từ vựng</button>
   </div>
-  <button class="modeb" id="modeT">Chị chữa bài</button>
+
 </div></header>
-<div class="wrap">
+<div class="wrap" id="wrap">
   <div class="strip" id="strip"></div>
   <main id="main" style="display:flex;flex-direction:column;gap:16px"><section class="card">Đang tải…</section></main>
 </div>
@@ -243,15 +247,15 @@ function Pad(el, key, h, opt={}){
     const s = cv.width / W; ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); ctx.setTransform(s,0,0,s,0,0);
     const lw = 1.5 / s * (window.devicePixelRatio || 1);
     if (opt.cell) {
-      ctx.strokeStyle = '#EFE8DC'; ctx.lineWidth = lw; ctx.setLineDash([10, 10]);
+      ctx.strokeStyle = '#E9E9EC'; ctx.lineWidth = lw; ctx.setLineDash([10, 10]);
       ctx.beginPath(); ctx.moveTo(W/2, 0); ctx.lineTo(W/2, h); ctx.moveTo(0, h/2); ctx.lineTo(W, h/2); ctx.stroke(); ctx.setLineDash([]);
       if (opt.ghost) {
         const n = [...opt.ghost].length; const fs = Math.min(h * 0.62, W * 0.86 / n);
-        ctx.fillStyle = '#D9D2C6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#CDCDD3'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = `500 ${fs}px "Noto Sans KR", sans-serif`; ctx.fillText(opt.ghost, W/2, h/2 + fs * 0.04);
       }
     } else {
-      ctx.strokeStyle = '#EFE8DC'; ctx.lineWidth = lw;
+      ctx.strokeStyle = '#E9E9EC'; ctx.lineWidth = lw;
       for (let i = 1; i <= rows; i++) { const y = Math.round(i * h / rows - h / rows * 0.22); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     }
     const pen = opt.cell ? 1.9 : 1;
@@ -435,16 +439,16 @@ function choiceItem(day, part, it, i){
 function renderHw(){
   const main = $('#main');
   if (!DAYS.length) { main.innerHTML = '<section class="card empty"><div class="big">📭</div>Chưa có bài.</section>'; return; }
-  main.innerHTML = `<section class="card"><h1 style="margin:0">✏️ Bài tập về nhà</h1><p class="cnt" style="margin:4px 0 0">Bấm vào từng buổi để mở hoặc thu gọn.</p></section>` + DAYS.map(dayHtml).join('');
+  main.innerHTML = `<div class="lt"><h1>Bài tập</h1><button class="modeb ${isTeacher() ? 'on' : ''}" data-mode="1">${isTeacher() ? '✓ Đang chữa bài, bấm để thoát' : 'Chị chữa bài'}</button></div><div class="days">${[...DAYS].reverse().map(dayHtml).join('')}</div>`;
   mountPads(main); showStatus();
 }
+// "24/12" -> "24 tháng 12 (T5)". Năm lấy năm gần nhất không ở tương lai xa.
+function niceDate(s){ const [d, m] = String(s || '').split('/').map(Number); if (!d || !m) return esc(s); const now = new Date(); let t = new Date(now.getFullYear(), m - 1, d); if (t - now > 6e9) t = new Date(now.getFullYear() - 1, m - 1, d); return `${d} tháng ${m} (${['CN','T2','T3','T4','T5','T6','T7'][t.getDay()]})`; }
+function progHtml(day){ const [a, b] = progress(day), sub = submitted(day.id); return `<span><b>${a}/${b}</b> câu</span><span class="${sub ? 'dok' : ''}">${sub ? (get('graded:' + day.id) ? '✓ Đã chữa' : '✓ Đã nộp') : a ? 'Đang làm' : 'Chưa làm'}</span>`; }
 function dayHtml(day){
   const open = isOpen('hw:' + day.id);
-  const [a, b] = progress(day); const sub = submitted(day.id);
-  const head = `<button class="dayhead" data-toggle="hw:${day.id}" aria-expanded="${open}">
-      <span class="num">${esc(day.label.replace(/\D+/g, ''))}</span>
-      <span style="flex:1 1 200px"><span class="kick" style="display:block">${esc(day.label)} · ${esc(day.date)}</span><span class="dt" style="display:block">${esc(day.title)}</span></span>
-      <span class="cnt" data-prog="${day.id}">${a}/${b}${sub ? ' · ✓ đã nộp' : ''}${isTeacher() && sub && !get('graded:' + day.id) ? ' <span class="dot"></span>' : ''}</span><span class="pm" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
+  const sub = submitted(day.id);
+  const head = `<button class="dayhead" data-toggle="hw:${day.id}" aria-expanded="${open}"><span class="lpill">${esc(day.label)}</span><span class="ln"><strong>${esc(day.title)}</strong><em><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>${niceDate(day.date)}</em></span><span class="dprog" data-prog="${day.id}">${progHtml(day)}</span><svg class="pm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>`;
   if (!open) return `<section class="card dayc closed" id="day-${day.id}">${head}</section>`;
   const jump = `<div class="jump">${day.parts.map((p, pi) => `<button class="jchip" data-jump="${day.id}-${p.id}"><b>${pi+1}</b> ${esc(p.title)}</button>`).join('')}</div>`;
   let html = `<div class="dayw" id="day-${day.id}"><section class="card dayc stick">${head}${jump}</section>
@@ -518,13 +522,13 @@ function renderVocab(){
   const q = vocQ.trim().toLowerCase();
   const match = w => !q || w.ko.includes(q) || (w.vi || '').toLowerCase().includes(q);
   const total = VOCAB.reduce((s, b) => s + b.words.length, 0);
-  let html = `<section class="card"><div class="row"><h1 style="margin:0">📚 Kho từ vựng</h1><span class="sp"></span><span class="cnt">${total} từ</span></div><p class="cnt" style="margin:4px 0 0">Bấm vào từng buổi để mở hoặc thu gọn.</p>
-    <div style="margin-top:10px"><input class="search" id="vocSearch" type="search" placeholder="🔍 Tìm từ (tiếng Hàn hoặc tiếng Việt)" value="${esc(vocQ)}"></div></section>`;
+  let html = `<section class="vtop"><div class="lt"><h1>Từ vựng</h1><span class="cnt">${total} từ</span></div>
+    <div><input class="search" id="vocSearch" type="search" placeholder="🔍 Tìm từ (tiếng Hàn hoặc tiếng Việt)" value="${esc(vocQ)}"></div></section>`;
   let shown = 0;
-  for (const b of VOCAB) {
+  for (const b of [...VOCAB].reverse()) {
     const ws = b.words.filter(match); if (!ws.length) continue; shown += ws.length;
     const open = q ? true : isOpen('vo:' + b.id);
-    const head = `<button class="dayhead" data-toggle="vo:${b.id}" aria-expanded="${open}"><span class="num">${esc(b.label.replace(/\D+/g, ''))}</span><span style="flex:1 1 200px"><span class="kick" style="display:block">${esc(b.label)}${b.date ? ' · ' + esc(b.date) : ''}</span><span class="dt" style="display:block">${esc(b.title)}</span></span><span class="cnt">${ws.length} từ</span><span class="pm" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
+    const head = `<button class="dayhead" data-toggle="vo:${b.id}" aria-expanded="${open}"><span class="lpill">${esc(b.label)}</span><span class="ln"><strong>${esc(b.title)}</strong>${b.date ? `<em><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>${niceDate(b.date)}</em>` : ''}</span><span class="dprog"><span><b>${ws.length}</b> từ</span></span><svg class="pm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>`;
     if (!open) { html += `<section class="card dayc closed" id="voc-${b.id}">${head}</section>`; continue; }
     let g = null, inner = '';
     for (const w of ws) {
@@ -580,8 +584,9 @@ function refreshItem(key){
   if (el) el.textContent = heardTxt(key);
 }
 let stripT = null;
-function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab !== 'hw') return; document.querySelectorAll('[data-prog]').forEach(el => { const day = DAYS.find(d => d.id === el.dataset.prog); if (!day) return; const [a, b] = progress(day); el.textContent = `${a}/${b}` + (submitted(day.id) ? ' · ✓ đã nộp' : ''); }); }, 400); }
+function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab !== 'hw') return; document.querySelectorAll('[data-prog]').forEach(el => { const day = DAYS.find(d => d.id === el.dataset.prog); if (!day) return; el.innerHTML = progHtml(day); }); }, 400); }
 function onRemote(keys){
+  if (tab === 'le' || tab === 'wb') return;
   const active = document.activeElement;
   if (active && active.tagName === 'TEXTAREA') { keys.forEach(k => { const id = k.split(':')[1]; pads[id] && pads[id].draw(); }); return; }
   if (keys.some(k => /^(submit|mark|graded):/.test(k))) { render(); return; }
@@ -597,6 +602,7 @@ document.addEventListener('click', e => {
   if (b.dataset.voc) { setOpen('vo:' + b.dataset.voc, true); render(); const el = document.getElementById('voc-' + b.dataset.voc); el && el.scrollIntoView({behavior: 'smooth'}); return; }
   if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const id = (k.startsWith('hw:') ? 'day-' : 'voc-') + k.slice(3); const n = document.getElementById(id); n && n.getBoundingClientRect().top < 0 && n.scrollIntoView({block: 'start'}); return; }
   if (b.dataset.jump) { const n = document.getElementById(b.dataset.jump); n && n.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  if (b.dataset.mode) { toggleMode(); return; }
   if (b.id === 'toTop') { scrollTo({top: 0, behavior: 'smooth'}); return; }
   if (b.dataset.reveal) { const box = document.querySelector(`[data-rbox="${CSS.escape(b.dataset.reveal)}"]`); if (box) box.hidden = !box.hidden; return; }
   if (b.dataset.word) { const slow = !!b.dataset.slow; playSrc(wordSrc(b.dataset.word, slow), b.classList.contains('play') ? b : null, b.dataset.word, slow ? 0.5 : 0.85); count(b.dataset.count); return; }
@@ -638,18 +644,20 @@ document.addEventListener('input', e => {
 
 /* ---------- Tab, chế độ, PIN ---------- */
 function render(){
-  $('#tabHw').setAttribute('aria-pressed', tab === 'hw'); $('#tabLi').setAttribute('aria-pressed', tab === 'li'); $('#tabVo').setAttribute('aria-pressed', tab === 'vo');
-  $('#modeT').classList.toggle('on', mode === 'T'); $('#modeT').textContent = mode === 'T' ? '✓ Đang chữa bài · Thoát' : 'Chị chữa bài';
+  $('#tabLe').setAttribute('aria-pressed', tab === 'le'); $('#tabHw').setAttribute('aria-pressed', tab === 'hw'); $('#tabWb').setAttribute('aria-pressed', tab === 'wb'); $('#tabLi').setAttribute('aria-pressed', tab === 'li'); $('#tabVo').setAttribute('aria-pressed', tab === 'vo');
   for (const k in pads) delete pads[k];
   renderStrip();
-  if (tab === 'hw') renderHw(); else if (tab === 'li') renderListen(); else renderVocab();
+  const lx = tab === 'le' || tab === 'wb'; $('#strip').hidden = lx;
+  if (lx) Lecture.render($('#main'), tab); else if (tab === 'hw') renderHw(); else if (tab === 'li') renderListen(); else renderVocab();
 }
-function route(){ const h = location.hash.slice(1); tab = h === 'luyen-nghe' ? 'li' : h === 'tu-vung' ? 'vo' : 'hw'; }
+function route(){ const h = location.hash.slice(1); tab = h === 'bai-giang' ? 'le' : h === 'sach-bai-tap' ? 'wb' : h === 'luyen-nghe' ? 'li' : h === 'tu-vung' ? 'vo' : 'hw'; }
 const go = (t, h) => { tab = t; history.replaceState(null, '', '#' + h); render(); scrollTo(0, 0); };
+$('#tabLe').onclick = () => go('le', 'bai-giang');
+$('#tabWb').onclick = () => go('wb', 'sach-bai-tap');
 $('#tabHw').onclick = () => go('hw', 'bai-tap');
 $('#tabLi').onclick = () => go('li', 'luyen-nghe');
 $('#tabVo').onclick = () => go('vo', 'tu-vung');
-$('#modeT').onclick = () => {
+const toggleMode = () => {
   if (mode === 'T') { mode = 'S'; render(); return; }
   let ok = false; try { ok = sessionStorage.getItem('bong-t') === '1'; } catch (e) {}
   if (ok || !CFG.teacherPin) { mode = 'T'; render(); return; }
@@ -664,7 +672,7 @@ function setHH(){ const h = $('header'); const v = getComputedStyle(h).position 
 addEventListener('resize', setHH); setHH();
 addEventListener('scroll', () => $('#toTop').classList.toggle('show', scrollY > 500), { passive: true });
 route(); render();
-if (S.remote) { pull().then(() => render()); setInterval(() => { if (!document.hidden) pull(); }, 15000); }
+if (S.remote) { pull().then(() => { if (tab !== 'le' && tab !== 'wb') render(); }); setInterval(() => { if (!document.hidden) pull(); }, 15000); }
 }
 </script>
 </body>
