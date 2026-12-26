@@ -18,20 +18,20 @@ function labels(){
   $('#here').innerHTML = `<small>Phong đang ở đây</small><b>Bài ${cur} · ${L[cur-1][0]}</b><span>${L[cur-1][1]}</span>`;
   $('#now').textContent = `Phong đang học bài ${cur}/30: ${L[cur-1][1]}`; $('#back').disabled = cur === 1; $('#next').disabled = cur === 30;
   const bar = $('#chibar'), was = bar.hidden; bar.hidden = !(Lec().teacher && Lec().teacher()); if (scene3 && was !== bar.hidden) scene3.size(); $('#hin').hidden = !Lec().signed || Lec().signed();
-  $('#htask').textContent = `Việc hôm nay: ${info.task.title}. ${info.task.sub}. ${info.nums.map(x => x[0]+' '+x[1]).join(', ')}.`; $('#hgo').textContent = info.task.btn;
+  $('#htask').textContent = `Việc hôm nay: ${info.tasks.map(x => `${x.name}, ${x.sub}, ${x.ok ? 'xong' : Math.floor(x.pct*100)+'%'}`).join('. ')}. ${info.due}`; window.Lich && Lich.draw(); $('#hgo').textContent = info.task.btn;
 }
 function move(n){ n = Math.min(30, Math.max(1, n)); if (n === cur || !Lec().teacher()) return; Lec().setRoute(n); Home.update(info); }
 const Home = window.Home = {
-  // d: { task: {title, sub, btn, go}, nums: [[số, chữ, mở gì]] }
+  // d: { task: {btn, go}, tasks: [{name, sub, pct, ok, go}], due }
   show(d){
-    hero = $('#hero'); hello(); Home.update(d);
+    hero = $('#hero'); $('#home').classList.toggle('duoi', hero.clientWidth < 1000); hello(); Home.update(d);
     $('#back').onclick = () => move(cur-1); $('#next').onclick = () => move(cur+1); $('#hgo').onclick = () => info.task.go();
     if (scene3) { scene3.size(); return; } if (starting) return; starting = true;
-    import('./three.module.min.js').then(T => { scene3 = scene(T); sig = ''; Home.update(info); }).catch(e => { console.warn('3D', e); hero.classList.add('flat'); hero.style.height = ''; $('#hgo').hidden = false; $('#hgo').style.cssText = ''; });
+    import('./three.module.min.js').then(T => { scene3 = scene(T); sig = ''; Home.update(info); }).catch(e => { console.warn('3D', e); hero.classList.add('flat'); $('#home').classList.add('duoi'); hero.style.height = ''; $('#hgo').hidden = false; $('#hgo').style.cssText = ''; });
   },
   update(d){
     if (d) info = d; if (!hero || !info) return; const n = Lec().route ? Lec().route() : 0, first = !known; if (n) known = true;
-    cur = n || (first ? seen() : cur); labels(); const k = JSON.stringify([cur, info.task.title, info.task.sub, info.task.btn, info.nums.map(x => x[0]), dayNow()]);
+    cur = n || (first ? seen() : cur); labels(); const k = JSON.stringify([cur, info.tasks, info.due, info.task.btn, dayNow()]);
     if (scene3 && k !== sig) { sig = k; scene3.redo(false); } if (n && scene3) keep(n);
   }
 };
@@ -152,8 +152,8 @@ const rc = new T3.Raycaster(), tip = $('#tip'); let tipN = 0;
 const goAt = () => { const k = rc.intersectObjects(goes, true)[0]; let o = k && k.object; while (o && !o.userData.go) o = o.parent; return o && o.userData.go; };
 function pick(e, b){ rc.setFromCamera(new T3.Vector2((e.clientX-b.left)/b.width*2-1, 1-(e.clientY-b.top)/b.height*2), cam); const q = rc.intersectObjects(sprites)[0]; tipN = q ? q.object.userData.n : 0; el.style.cursor = tipN || goAt(e, b) ? 'pointer' : 'grab'; if (!tipN || tipN === cur) { tip.hidden = true; return; } tip.innerHTML = `<b>Bài ${tipN} · ${L[tipN-1][0]}</b>${L[tipN-1][1]}`; tip.hidden = false; }
 const place = (d, v, dy) => { const p = v.clone().project(cam), w = hero.clientWidth, hh = el.clientHeight, half = d.offsetWidth/2+8, x = (p.x+1)/2*w; const cx = clamp(x, half, w-half); d.style.left = cx+'px'; d.style.top = (1-p.y)/2*hh-dy+'px'; d.style.setProperty('--ax', x-cx+'px'); };
-function size(){ const w = hero.clientWidth; if (!w) return; const nw = w > 700, see = Math.max(540, innerHeight-Math.round(hero.getBoundingClientRect().top+scrollY)), all = Math.round(nw ? Math.min(see, w*.94) : Math.min(w*1.75, 720)*1.7), top = Math.round(all/(nw ? 1.5 : 1.7)), cut = nw ? Math.round(top*.1) : 0; /* máy tính: vừa đúng một màn hình */ hero.style.height = all+'px'; hero.style.minHeight = 0;
-  ren.setPixelRatio(Math.max(.7, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.6e6/(w*all)))*q)); ren.setSize(w, all, false); starM.uniforms.k.value = ren.getPixelRatio(); cam.aspect = w/top; cam.setViewOffset(w, top, 0, cut, w, all); if (nw !== wide) { wide = nw; build(); dress(); } }
+function size(){ const w = hero.clientWidth; if (!w) return; const nw = w > 700, see = Math.max(540, innerHeight-Math.round(hero.getBoundingClientRect().top+scrollY)), full = Math.min(see, w*.94), edge = w < 1200 ? 308 : 376, need = Math.max(0, edge+full*.56-w/2), room = w/2-full*.56-6, ok = nw && need <= room+40, sh = ok ? Math.min(need, Math.max(0, room)) : 0, all = Math.round(ok ? full : nw ? Math.max(540, Math.min(see-330, w*.94)) : Math.min(w*1.75, 720)*1.62), top = Math.round(all/(nw ? 1.5 : 1.62)), cut = nw ? Math.round(top*.1) : 0; /* máy tính: vừa đúng một màn hình */ $('#home').classList.toggle('duoi', !ok); /* đủ chỗ thì lịch nằm cạnh núi, hẹp thì nằm dưới */ hero.style.height = all+'px'; hero.style.minHeight = 0;
+  ren.setPixelRatio(Math.max(.7, Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3.6e6/(w*all)))*q)); ren.setSize(w, all, false); starM.uniforms.k.value = ren.getPixelRatio(); cam.aspect = w/top; cam.setViewOffset(w, top, -sh, cut, w, all); if (nw !== wide) { wide = nw; build(); dress(); } }
 const ease = t => 1-Math.pow(1-t, 3);
 function camera(dt, t){ intro = Math.min(1, intro+dt/3.2); yaw += (yawT-yaw)*Math.min(1, dt*4); tilt += (tiltT-tilt)*Math.min(1, dt*3); const e = ease(intro), a = yaw+(still ? 0 : Math.sin(t*.22)*.022)+(1-e)*.95, dist = wide ? 68 : 44/cam.aspect, look = V(0, mix(24, wide ? 14.2 : 14.6, e), 0), R = mix(24, dist, e); low.rotation.y = a; cam.position.set(Math.sin(a)*R, mix(31, wide ? 23 : 26, e)+tilt, Math.cos(a)*R); cam.lookAt(look); }
 let tl = 0;
@@ -169,7 +169,7 @@ function frame(now){ const t = now/1000, raw = t-tl, dt = Math.min(.05, raw || .
   fly.visible = !day; fly.rotation.y = Math.sin(t*.1)*.1; fly.position.y = Math.sin(t*.5)*.5; fly.material.opacity = .55+.35*Math.sin(t*1.7);
   anim.forEach(f => f(t)); ren.render(sc, cam); const hh = $('#here'); hh.style.opacity = intro > .7 ? 1 : 0; place(hh, boy.position.clone().add(V(0, 3.75*S, 0)), 12); place($('#goal'), V(0, hm(TOP)+7.4, 0), 0); $('#goal').style.opacity = intro > .7 ? 1 : 0; putBtn(); if (!tip.hidden && tipN) place(tip, sprites[tipN-1].position.clone().add(V(0, .9, 0)), 4); }
 
-/* ---- Phần dưới: balo, việc hôm nay, huy hiệu, ba con số ---- */
+/* ---- Phần dưới: balo, việc hôm nay, huy hiệu ---- */
 const low = new T3.Group(); sc.add(low); const anim = [];
 const FONT = '"Be Vietnam Pro","Noto Sans KR",sans-serif', INK = '#2B2350', SUB = '#5F5788', GOLD = 0xffc53d;
 const mesh = (g, m, x=0, y=0, z=0, p=low) => { const k = new T3.Mesh(g, m); k.position.set(x, y, z); k.castShadow = k.receiveShadow = true; p.add(k); return k; };
@@ -191,20 +191,21 @@ const starG2 = (() => { const s = new T3.Shape(); for (let i = 0; i < 10; i++) {
 const hare2 = (x, z, ry, s) => { const c = hare.clone(true); c.position.set(x, 0, z); c.rotation.y = ry; c.scale.setScalar(s); c.traverse(o => o.userData.share = 1); low.add(c); return c; };
 const goes = []; let btn = null, press = 0, pressT = 0;
 const fit = (c, txt, max, size) => { for (;; size *= .92) { c.font = `700 ${size}px ${FONT}`; const out = []; let l = ''; for (const w of txt.split(' ')) { const n = l ? l+' '+w : w; if (c.measureText(n).width > max && l) { out.push(l); l = w; } else l = n; } out.push(l); if (out.length < 3 && out.every(x => c.measureText(x).width <= max) || size < .3) return [out, size]; } };
-const task = (c, W) => { const d = info.task; say(c, 'Việc hôm nay', W/2, .7, .6, 600, SUB); const [ls, z] = fit(c, d.title, W-1.2, .88); ls.forEach((x, i) => say(c, x, W/2, ls.length > 1 ? 1.55+i*.87 : 1.95, z, 700, INK)); say(c, d.sub, W/2, 3.24, .62, 600, SUB); };
+const cShort = (c, s, x, y, max, size, weight, color) => { for (; ; size *= .95) { c.font = `${weight} ${size}px ${FONT}`; if (c.measureText(s).width <= max || size < .3) break; } say(c, s, x, y, size, weight, color, 'left'); };
+/* vòng tròn 10 ô: em làm được bao nhiêu phần */ const cRing = (c, x, y, R, p) => { const on = p >= 1 ? 10 : Math.min(9, Math.ceil(p*10)); for (let i = 0; i < 10; i++) { c.beginPath(); c.lineWidth = R*.34; c.strokeStyle = i < on ? '#6C57D9' : '#D8D2EC'; c.arc(x, y, R, -Math.PI/2+i*Math.PI/5+.07, -Math.PI/2+(i+1)*Math.PI/5-.07); c.stroke(); } p >= 1 ? say(c, '✓', x, y+.03, R*.95, 700, '#6C57D9') : say(c, Math.floor(p*100)+'%', x, y+.03, R*.62, 700, INK); };
+const CW = 12.6, CH = 6.5, cHead = (c, W) => { const n = info.tasks.filter(x => !x.ok).length; say(c, n ? `Hôm nay em cần làm ${n} việc` : 'Em làm xong hết rồi!', .75, .72, .66, 700, INK, 'left'); if (n) { c.fillStyle = '#FFE9B0'; c.beginPath(); c.roundRect(.7, 4.32, W-1.4, .86, .43); c.fill(); say(c, info.due || 'Hạn: chờ chị hẹn buổi sau', W/2, 4.77, .54, 700, '#6A4300'); } else say(c, 'Ôn lại từ vựng một chút nhé', W/2, 4.77, .54, 600, SUB); };
+const cRow = x => (c, W, H) => { cRing(c, 1.5, H/2, .54, x.pct); cShort(c, x.name, 2.55, H/2-.27, W-3.2, .6, 700, INK); cShort(c, x.sub, 2.55, H/2+.33, W-3.2, .5, 500, SUB); };
 function packs(){
-  const N = wide ? { sp: [-34, 34, 28, 46], bag: [0, .1, 33.8, 1.16], card: [0, 3.1, 37.4, 1.14], up: 1 } : { sp: [-13, 13, 28, 54], bag: [0, .75, 42, .82], card: [0, 3.05, 45.2, 1], up: .95 };
+  const N = wide ? { sp: [-34, 34, 28, 46], bag: [0, .1, 33.8, 1.16], card: [0, 3.1, 37.4, 1.14], up: 1 } : { sp: [-13, 13, 28, 54], bag: [0, .75, 42, .82], card: [0, 3.2, 45.2, .98], up: .95 };
   tufts(wide ? 1300 : 520, N.sp); flowers(wide ? 80 : 34, [N.sp[0]+2, N.sp[1]-2, N.sp[2]+1, N.sp[3]-1]);
   (wide ? [[-21,31,1.4],[21,31,1.4],[-24,35,1.5],[24,35,1.5],[-28,31,1.3],[28,31,1.3],[-20.5,38,1.2],[20.5,38,1.2],[-30,37,1.5],[30,37,1.5]] : [[-9.4,31,1.1],[9.4,31,1.1],[-9.6,42,1],[9.6,42,1]]).forEach(([x, z, k]) => tree(x, 0, z, k));
   const bl = tex(512, 512, (x) => { x.fillStyle = '#F4EDFF'; x.fillRect(0, 0, 512, 512); x.fillStyle = 'rgba(122,104,216,.42)'; for (let i = 0; i < 8; i += 2) { x.fillRect(i*64, 0, 64, 512); x.fillRect(0, i*64, 512, 64); } });
-  mesh(new T3.BoxGeometry(wide ? 18 : 14, .16, wide ? 8.6 : 8.6), new T3.MeshStandardMaterial({ map: bl, roughness: 1 }), 0, .12, wide ? 37.6 : 45.4).castShadow = false;
+  mesh(new T3.BoxGeometry(wide ? 21 : 14, .16, wide ? 8.6 : 8.6), new T3.MeshStandardMaterial({ map: bl, roughness: 1 }), 0, .12, wide ? 37.6 : 45.4).castShadow = false;
   const bag = grp(N.bag[0], N.bag[1], N.bag[2]); bag.scale.setScalar(N.bag[3]); pack(bag, 0, 0, 0, 1); const bk = book(bag, -1.9, 5, -.9, blue, .72); bk.rotation.set(-.2, .2, .2); const pc = pencil(bag, 2.05, 5.3, -.9, .76); pc.rotation.z = -.25; mesh(new T3.CylinderGeometry(.38, .38, 3, 14), cream, .8, 5.2, -1.05, bag).rotation.z = -.08;
-  /* thẻ việc hôm nay */ const t = grp(N.card[0], N.card[1], N.card[2]); t.rotation.x = wide ? -.5 : -.46; t.scale.setScalar(N.card[3]); mesh(rbox(10.4, 5.2, .3, .5), cream, 0, 0, 0, t); panel(10.4, 5.2, task, 0, .1, .18, t); btn = button(info.task.btn.length > 12 ? 6.6 : 5.4, info.task.btn, 0, -2.5, .5, t); mesh(starG2, goldM, -4.4, 1.9, .4, t).scale.setScalar(.45); t.userData.go = () => info.task.go(); goes.push(t);
+  /* thẻ việc hôm nay */ const t = grp(N.card[0], N.card[1], N.card[2]); t.rotation.x = wide ? -.5 : -.46; t.scale.setScalar(N.card[3]); mesh(rbox(CW, CH, .3, .5), cream, 0, .35, 0, t); panel(CW, CH, cHead, 0, .35, .18, t); info.tasks.forEach((x, i) => { panel(CW, 1.45, cRow(x), 0, .35+CH/2-(info.tasks.length > 1 ? 1.95+i*1.52 : 2.7), .2, t).userData.go = x.go; }); btn = button(info.task.btn.length > 12 ? 6.6 : 5.4, info.task.btn, 0, -2.85, .5, t); mesh(starG2, goldM, 5.4, 2.9, .4, t).scale.setScalar(.42); t.userData.go = () => info.task.go(); goes.push(t);
   /* dây huy hiệu: máy tính 10 cái, điện thoại 5 cái, theo chặng đang học */
   const rope = (a, b, from) => { [a, b].forEach(p => mesh(new T3.CylinderGeometry(.2, .26, p.y+.3, 9), wood2, p.x, p.y/2, p.z)); const c = new T3.QuadraticBezierCurve3(a, a.clone().lerp(b, .5).add(V(0, wide ? -1.5 : -.9, 0)), b); mesh(new T3.TubeGeometry(c, 24, .07, 6), cream); for (let i = 0; i < 5; i++) { const n = from+i, p = c.getPoint((i+.5)/5), ok = n < cur, g = grp(p.x, p.y-1.45, p.z+.15); g.rotation.x = -.3; mesh(rbox(.62, 1.3, .1, .05, .02), ok ? [blue, violet, teal][n%3] : smooth(0xa9a3cc), 0, .75, -.1, g); mesh(new T3.CylinderGeometry(.98, .98, .26, 32).rotateX(Math.PI/2), ok ? goldM : smooth(0xb9b3dc), 0, -.35, 0, g); mesh(new T3.TorusGeometry(.92, .1, 8, 32), ok ? smooth(0xfff0b8) : smooth(0xd9d5ee), 0, -.35, .12, g); panel(1.7, 1.7, (x, W, H) => say(x, n, W/2, H/2+.04, .95, 700, ok ? '#5A3600' : '#5D5590'), 0, -.35, .16, g); if (ok) { const k = glow(0xffd060, 3.6, day ? .3 : .5); k.position.y = -.35; g.add(k); } anim.push(t => g.rotation.z = Math.sin(t*1.4+n)*.05); } };
-  if (wide) { const f = Math.floor((cur-1)/10)*10+1; rope(V(-18.6, 6, 33.4), V(-7, 6, 33.4), f); rope(V(7, 6, 33.4), V(18.6, 6, 33.4), f+5); hare2(-8.3, 37.6, .5, 1.5); } else rope(V(-7, 6, 36), V(7, 6, 36), Math.floor((cur-1)/5)*5+1);
-  const P = wide ? [[-12.2, 1.1, 39.4, 1.2], [11.2, 1.1, 36.7, 1.15], [12.2, 1.1, 40.7, 1.15]] : [[-3.6, .8, 50.3, .74], [0, .8, 50.3, .74], [3.6, .8, 50.3, .74]];
-  info.nums.forEach(([a, b, f], i) => { const [x, y, z, k] = P[i], g = tag(a, b, x, y, z, low, 4.6); g.scale.setScalar(k); g.userData.go = f; goes.push(g); });
+  if (wide) { const f = Math.floor((cur-1)/10)*10+1; rope(V(-19.6, 6, 33.4), V(-8.2, 6, 33.4), f); rope(V(8.2, 6, 33.4), V(19.6, 6, 33.4), f+5); hare2(-9.3, 38.4, .5, 1.4); } else rope(V(-7, 6, 36), V(7, 6, 36), Math.floor((cur-1)/5)*5+1);
 }
 function dress(){ low.traverse(o => { if (o.isMesh && o.geometry !== starG2 && !o.userData.share) o.geometry.dispose(); /* thỏ dùng chung hình, không được dọn */ if (o.material && o.material.map && o.isMesh) { o.material.map.dispose(); } }); low.clear(); anim.length = goes.length = 0; seed = 99; cream.emissiveIntensity = day ? .1 : .5; packs(); }
 /* nút thật (trong suốt) nằm đè lên nút 3D: bấm chuột, chạm hay bàn phím đều được */
@@ -214,6 +215,6 @@ function putBtn(){ if (!btn) { bt.hidden = true; return; } bt.hidden = false; pr
 size(); build(); document.fonts.load('700 20px "Be Vietnam Pro"').catch(() => 0).then(() => document.fonts.ready).then(() => { sprites.forEach(o => o.userData.st = 0); mark(); dress(); });
 addEventListener('resize', size); let vis = true; new IntersectionObserver(e => vis = e[0].isIntersecting).observe(hero);
 (function loop(n){ if (vis && !document.hidden) frame(n || 0); requestAnimationFrame(loop); })(performance.now());
-return { size, redo(jump){ if (jump) pos = cur; const d = dayNow(); if (d !== day) { day = d; recolor(); } mark(); dress(); } };
+return { size, redo(jump){ if (jump) pos = cur; const d = dayNow(); $('#home').classList.toggle('ngay', !!d); if (d !== day) { day = d; recolor(); } mark(); dress(); } };
 }
 })();

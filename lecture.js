@@ -610,5 +610,7 @@ ready.then(() => { render(); tell(); prepare(); flush(); return pull(); }).then(
 if (REMOTE) setInterval(() => { if (!V && !G && !document.hidden && auth) pull().then(c => { if (c.length) tell(); if (c.length && !document.activeElement.matches('.lname')) render(); }).catch(() => {}); }, 15000);
 window.Lecture = { render: (main, which) => { G = null; showAll = false; render(main, which); },
   teacher: T, signed: signedIn, route: () => +(R.lotrinh || {}).eps || 0, setRoute: n => put('lotrinh', { eps: n, at: Date.now() }), // chỉ mã của chị ghi được
+  plan: () => R.lich, setPlan: d => put('lich', { ...d, at: Date.now() }),
+  work: () => { const as = asgs(), f = as.find(a => !sent(a)) || as[0]; if (!f) return null; const g = as.filter(a => a.n === f.n), sum = k => g.reduce((s, a) => s + k(a), 0); return { n: f.n, total: sum(a => a.pages.length), done: sum(a => sent(a) ? a.pages.length : doneP(a)), ok: g.every(sent) }; },
   lessons: () => Math.max(0, ...lectures().map(l => l.n)), todo: () => asgs().filter(a => !sent(a))[0] && { ...asgs().filter(a => !sent(a))[0], name: lesName(asgs().filter(a => !sent(a))[0].les) } };
 })();
