@@ -116,3 +116,5 @@ body.pen .wrap{padding-bottom:110px}body.pen #toTop{bottom:76px}
 .tocb{height:52px}.toct{position:absolute;left:0;right:22px;top:5px;border:0;padding:0;margin:0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.toct b{display:inline}.past .tocb{padding-top:19px}
 .dpart.card[id]{scroll-margin-top:calc(var(--hh,0px) + 64px)}}
 @media(max-width:640px){.dtitle h1{font-size:24px}}
+
+.lvpg.cho:before{content:'Đang tải trang…';position:absolute;left:0;right:0;top:min(40%,280px);text-align:center;font-size:15px;color:#8A8494}

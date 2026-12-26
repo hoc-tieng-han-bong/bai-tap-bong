@@ -127,13 +127,52 @@ async function bookBlob(id, onPct){
   idbSet('files', id, { at: info.at, blob }).catch(() => {});
   return blob;
 }
+/* Bản nét (info.net): sách gốc nặng vài trăm MB nên chỉ tải khúc nào cần cho trang đang xem, rồi nhớ trên máy */
+const KH = 524288, PDFOPT = { cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/' };
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
+async function netGet(net, a, z){ // byte a..z của cả cuốn; các phần tải lên dài net.chunk
+  const out = new Uint8Array(z - a), jobs = [];
+  for (let x = a; x < z;) { const part = Math.floor(x / net.chunk), o = part * net.chunk, y = Math.min(z, o + net.chunk, x + 4 * KH), from = x; jobs.push([part, from - o, y - o, from - a]); x = y; }
+  await Promise.all(jobs.map(async ([part, f, t, at]) => {
+    for (let n = 0;; n++) {
+      try {
+        const r = await fetch(`${BASE}/storage/v1/object/authenticated/${C.bucket}/${net.path}-${part}.pdf`, { headers: { ...await headers(), Range: `bytes=${f}-${t - 1}` } });
+        if (r.status !== 206 && r.status !== 200) throw new Error('book ' + r.status);
+        let d = new Uint8Array(await r.arrayBuffer()); if (r.status === 200 && d.length > t - f) d = d.subarray(f, t);
+        if (d.length !== t - f) throw new Error('book short'); out.set(d, at); return;
+      } catch (e) { if (!auth || n > 7) throw e; await wait(Math.min(15000, 600 * 2 ** n)); }
+    }
+  }));
+  return out;
+}
+async function netRange(net, a, z){
+  const key = i => `net:${net.path}:${i}`, i0 = Math.floor(a / KH), i1 = Math.ceil(z / KH), got = await Promise.all(Array.from({ length: i1 - i0 }, (_, i) => idbGet('files', key(i0 + i)).catch(() => null)));
+  for (let i = 0; i < got.length; i++) if (!got[i]) {
+    let j = i; while (j < got.length && !got[j]) j++; const s = (i0 + i) * KH, d = await netGet(net, s, Math.min(net.size, (i0 + j) * KH));
+    for (let k = i; k < j; k++) { got[k] = d.slice((k - i) * KH, (k - i + 1) * KH); idbSet('files', key(i0 + k), got[k]).catch(() => {}); } i = j;
+  }
+  const out = new Uint8Array(z - a); got.forEach((d, i) => { const s = (i0 + i) * KH, f = Math.max(0, a - s), t = Math.min(d.length, z - s); if (t > f) out.set(d.subarray(f, t), s + f - a); }); return out;
+}
+async function openNet(net){
+  const m = await lib(); let bad; const fail = new Promise((_, no) => { bad = no; }); fail.catch(() => {});
+  class Tr extends m.PDFDataRangeTransport { requestDataRange(a, z){ netRange(net, a, z).then(d => this.onDataRange(a, d), bad); } }
+  const pdf = await Promise.race([m.getDocument({ range: new Tr(net.size, null), rangeChunkSize: KH, disableAutoFetch: true, disableStream: true, ...PDFOPT }).promise, fail]);
+  return pdf;
+}
 async function openBook(id, onPct){
   const info = bookInfo(id); if (!info) return null;
-  if (docs[id] && docs[id].at === info.at) return docs[id].pdf;
+  if (docs[id] && docs[id].at === info.at && docs[id].net === (info.net || {}).path) return docs[id].pdf;
+  if (info.net && REMOTE) {
+    try {
+      const pdf = await openNet(info.net), d = docs[id] = { at: info.at, net: info.net.path, pdf };
+      d.base = (async () => { const c = await idbGet('files', id); if (!c || c.at !== info.at) return null; const m = await lib(); return m.getDocument({ data: await c.blob.arrayBuffer(), ...PDFOPT }).promise; })().catch(() => null);
+      return pdf;
+    } catch (e) { if (!auth) throw e; console.warn('net', e); }
+  }
   const blob = await bookBlob(id, onPct); if (!blob) return null;
   const m = await lib();
   const pdf = await m.getDocument({ data: await blob.arrayBuffer(), cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/' }).promise;
-  docs[id] = { at: info.at, pdf };
+  docs[id] = { at: info.at, net: (info.net || {}).path, pdf };
   return pdf;
 }
 // Sách quá nặng (kho miễn phí nhận tối đa 50 MB mỗi file): vẽ lại từng trang thành ảnh vừa đủ nét rồi ghép thành PDF mới.
@@ -163,17 +202,28 @@ async function shrink(pdf, onPct, max){
   add(`xref\n0 ${N}\n0000000000 65535 f \n` + off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
   return new Blob(out, { type: 'application/pdf' });
 }
+async function sendPart(blob, path, i){
+  const r = await fetch(`${BASE}/storage/v1/object/${C.bucket}/${path}-${i}.pdf`, { method: 'POST', headers: { ...await headers(), 'Content-Type': 'application/pdf' }, body: blob.slice(i * CHUNK, (i + 1) * CHUNK, 'application/pdf') });
+  if (!r.ok) { const e = new Error('upload ' + r.status); e.big = r.status === 413 || /too large|exceeded/i.test(await r.text()); throw e; }
+}
+/* Thêm bản nét cho cuốn đã có: từng trang phải trùng bản cũ thì nét bút mới không lệch */
+async function addSharp(id, file, onText){
+  const old = bookInfo(id); if (!REMOTE || !isTeacher() || !old) return;
+  const path = `${id}-net-${Date.now()}`, parts = Math.ceil(file.size / CHUNK);
+  for (let i = 0; i < parts; i++) { onText(`${i}/${parts}`); await sendPart(file, path, i); }
+  put('books', { ...R.books, [id]: { ...bookInfo(id), net: { path, parts, size: file.size, chunk: CHUNK } } }); onText('xong');
+}
 async function addBook(id, file, onText){
   const m = await lib();
   let pdf = await m.getDocument({ data: await file.arrayBuffer(), cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS + 'standard_fonts/' }).promise;
-  if (REMOTE && file.size > LIMIT) { onText('Đang nén…'); file = await shrink(pdf, p => onText(`Đang nén… ${p}%`)); onText(REMOTE ? 'Đang tải lên…' : 'Đang lưu…'); }
+  const big = file.size > LIMIT;
+  if (REMOTE && big && (BOOKS.find(b => b.id === id) || {}).answersFrom) { onText('Đang nén…'); file = await shrink(pdf, p => onText(`Đang nén… ${p}%`)); onText(REMOTE ? 'Đang tải lên…' : 'Đang lưu…'); }
   const at = Date.now(), pages = pdf.numPages, cfg = BOOKS.find(b => b.id === id) || {}, info = { at, pages, cover: await makeCover(pdf, id) };
   const send = async (blob, path) => {
     const parts = Math.ceil(blob.size / CHUNK);
     for (let i = 0; i < parts; i++) {
       onText(`Đang tải lên… ${Math.round(i / parts * 100)}%`);
-      const r = await fetch(`${BASE}/storage/v1/object/${C.bucket}/${path}-${i}.pdf`, { method: 'POST', headers: { ...await headers(), 'Content-Type': 'application/pdf' }, body: blob.slice(i * CHUNK, (i + 1) * CHUNK, 'application/pdf') });
-      if (!r.ok) { const e = new Error('upload ' + r.status); e.big = r.status === 413 || /too large|exceeded/i.test(await r.text()); throw e; }
+      await sendPart(blob, path, i);
     }
     return { path, parts, size: blob.size };
   };
@@ -181,10 +231,10 @@ async function addBook(id, file, onText){
     if (cfg.answersFrom) { // Bong chỉ nhận bản không có trang đáp án; bản đủ tên "gv-" chỉ chị tải được
       const cut = await shrink(pdf, p => onText(`Đang tách đáp án… ${p}%`), cfg.answersFrom + (cfg.offset || 0) - 1);
       Object.assign(info, await send(cut, `${id}-${at}`), { full: await send(file, `gv-${id}-${at}`) });
-    } else Object.assign(info, await send(file, `${id}-${at}`));
+    } else { const s = await send(file, `${id}-${at}`); Object.assign(info, s, { net: { ...s, chunk: CHUNK } }); }
   }
   pdf.destroy();
-  await idbSet('files', id, { at, blob: new Blob([file], { type: 'application/pdf' }) });
+  if (!REMOTE || !info.net) await idbSet('files', id, { at, blob: new Blob([file], { type: 'application/pdf' }) });
   put('books', { ...(R.books || {}), [id]: info });
 }
 
@@ -450,7 +500,7 @@ async function showPages(book, ps, clamp){
   if (ps && !ps.length) { me.items = []; say(''); me.list.innerHTML = '<div class="lvpg lvblank">Hôm nay không học sách này</div>'; relayout(); return null; }
   try {
     if (!same) say('Đang mở sách…');
-    const pdf = await openBook(book, x => { if (V === me && n === me.seq) say(`Đang tải sách… ${x}%`); }); if (V !== me || n !== me.seq) return null;
+    const pdf = await openBook(book, x => { if (V === me && n === me.seq) say(`Đang tải sách… ${x}%`); }); if (V !== me || n !== me.seq) return null; me.base = (docs[book] || {}).base; me.net = !!(docs[book] || {}).net;
     if (!pdf) { say('Chưa có sách này trên máy.'); return null; }
     let items;
     if (clamp) { me.page = Math.min(pdf.numPages, clamp); me.total = pdf.numPages; me.pdf = pdf; const v = (await pdf.getPage(me.page)).getViewport({ scale: 1 }); items = Array.from({ length: pdf.numPages }, (_, i) => ({ p: i + 1, v })); }
@@ -484,9 +534,16 @@ async function paintItem(it){
   const w = parseInt(it.el.style.width, 10), h = parseInt(it.el.style.height, 10); if (!w || it.w === w) return; it.w = w;
   const k = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (w * h))), tmp = document.createElement('canvas'); tmp.width = Math.round(w * k); tmp.height = Math.round(h * k);
   for (const c of it.c.slice(1)) { c.width = tmp.width; c.height = tmp.height; } inkAll(it); it.task && it.task.cancel();
-  const task = it.task = it.pp.render({ canvasContext: tmp.getContext('2d'), viewport: it.pp.getViewport({ scale: tmp.width / it.v.width }) });
-  try { await task.promise; } catch (e) { return; } if (it.task !== task || !it.vis) return;
-  it.c[0].width = tmp.width; it.c[0].height = tmp.height; it.c[0].getContext('2d').drawImage(tmp, 0, 0);
+  const me = V, ok = () => V === me && it.vis && it.w === w, draw = async pp => {
+    const g = tmp.getContext('2d'); g.clearRect(0, 0, tmp.width, tmp.height); const task = it.task = pp.render({ canvasContext: g, viewport: pp.getViewport({ scale: tmp.width / pp.getViewport({ scale: 1 }).width }) });
+    try { await task.promise; } catch (e) { return; } if (it.task !== task || !ok()) return;
+    it.c[0].width = tmp.width; it.c[0].height = tmp.height; it.c[0].getContext('2d').drawImage(tmp, 0, 0); it.el.classList.remove('cho');
+  };
+  if (me.net) {
+    if (!it.c[0].width) { it.el.classList.add('cho'); const b = await me.base; if (!ok()) return; if (b) try { await draw(await b.getPage(it.p)); } catch (e) {} } // bản cũ hiện trước
+    await wait(180); if (!ok()) return; // lướt nhanh qua thì khỏi tải
+  }
+  await draw(it.pp);
 }
 /* Phóng to đúng chỗ đang nhìn */
 function zoomAt(z, cx, cy){
@@ -608,7 +665,7 @@ async function prepare(){
 const tell = () => window.HomeSync && window.HomeSync(); // trang đầu cập nhật theo
 ready.then(() => { render(); tell(); prepare(); flush(); return pull(); }).then(c => { if (c && c.length) { render(); tell(); } }).catch(() => {});
 if (REMOTE) setInterval(() => { if (!V && !G && !document.hidden && auth) pull().then(c => { if (c.length) tell(); if (c.length && !document.activeElement.matches('.lname')) render(); }).catch(() => {}); }, 15000);
-window.Lecture = { render: (main, which) => { G = null; showAll = false; render(main, which); },
+window.Lecture = { addSharp, render: (main, which) => { G = null; showAll = false; render(main, which); },
   teacher: T, signed: signedIn, route: () => +(R.lotrinh || {}).eps || 0, setRoute: n => put('lotrinh', { eps: n, at: Date.now() }), // chỉ mã của chị ghi được
   plan: () => R.lich, setPlan: d => put('lich', { ...d, at: Date.now() }),
   work: () => { const as = asgs(), f = as.find(a => !sent(a)) || as[0]; if (!f) return null; const g = as.filter(a => a.n === f.n), sum = k => g.reduce((s, a) => s + k(a), 0); return { n: f.n, total: sum(a => a.pages.length), done: sum(a => sent(a) ? a.pages.length : doneP(a)), ok: g.every(sent) }; },
