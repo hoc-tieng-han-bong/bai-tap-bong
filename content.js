@@ -339,12 +339,6 @@ window.DAYS = [
         {vi:"Rất vui được gặp bạn.", ko:"만나서 반갑습니다."},
         {vi:"Cảm ơn. Hẹn gặp lại.", ko:"감사합니다. 또 만나요."}
       ]
-    },
-    {
-      id: "p10", type: "compose",
-      title: "Viết đoạn hội thoại",
-      note: "Em gặp một bạn người Pháp lần đầu. Viết lời 가 (em) và 나 (bạn ấy): chào nhau, nói tên, hỏi người nước nào, rồi tạm biệt.",
-      ans: "가: 안녕하세요? 처음 뵙겠습니다. 제 이름은 퐁입니다. / 나: 안녕하세요? 저는 마리입니다. 만나서 반갑습니다. / 가: 어느 나라 사람입니까? / 나: 저는 프랑스 사람입니다. / 가: 저는 베트남 사람입니다. 또 만나요. / 나: 안녕히 가세요."
     }
   ]
 }
