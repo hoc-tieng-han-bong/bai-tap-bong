@@ -260,7 +260,7 @@ function render(main, which){
   if (main) host = main; if (which) page = which;
   if (!host || !host.isConnected || (!main && !host.querySelector('[data-lroot]'))) return;
   if (!signedIn()) { gate(); return; }
-  host.innerHTML = `<div class="lx" data-lroot>${page === 'le' ? homeLe() : homeWb()}${foot()}</div>`; status();
+  host.innerHTML = page === 'le' ? `<div class="lx bgi" data-lroot>${homeLe()}</div>` : `<div class="lx" data-lroot>${homeWb()}${foot()}</div>`; status(); if (page === 'le') BaiGiang.show(host.querySelector('.bgi'));
 }
 function gate(){
   host.innerHTML = `<div class="lx lgate" data-lroot><h1>Nhập mã để vào học</h1>
@@ -277,18 +277,21 @@ function gate(){
 const asBtn = () => isTeacher() ? `<button class="btn" data-l="as">${asBong ? 'Về chế độ của chị' : 'Xem như Bong'}</button>` : '';
 
 /* ---------- Tổng quan Bài giảng ---------- */
+const GAY = { eps1: ['#7C6BC4', '#fff', '한국어 표준교재'] }; // màu và chữ gáy sách; sách khác dùng màu xanh lá của bìa
+const SUA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/></svg>', XOA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const sachKe = (b, i) => { const f = bookInfo(b.id), g = GAY[b.id] || ['#A9C813', '#25300a', b.name.replace('Sách tiếng', 'Tiếng').replace(' tiếng Hàn tổng hợp', '')], st = `style="--g:${g[0]};--c:${g[1]};--i:${i}"`,
+  k = `<span class="dung"><span class="bong"></span><span class="khoi">${f && f.cover ? `<img class="truoc" alt="" src="${esc(f.cover)}">` : '<i class="truoc"></i>'}<span class="gay" aria-hidden="true">${esc(g[2])}</span><span class="giay"></span></span><span class="cham"></span></span>`;
+  return f ? `<button class="bk" data-l="book" data-id="${b.id}" ${st}>${k}<span class="ten" data-lb="${b.id}">${esc(b.name)}</span></button>`
+    : `<label class="bk" ${st}>${k}<span class="ten">${esc(b.name)}</span><small data-lb="${b.id}">Chọn file PDF</small><input type="file" accept="application/pdf,.pdf" data-lfile="${b.id}" aria-label="File PDF ${esc(b.name)}"></label>`; };
 function homeLe(){
   const ls = lectures().reverse(), shown = showAll ? ls : ls.slice(0, 10);
-  let h = `<div class="lt"><h1>Bài giảng</h1>${asBtn()}${T() ? '<button class="btn lnew" data-l="new">＋ Buổi mới</button>' : ''}</div>`;
-  if (T()) h += `<h2>Mở sách để dạy</h2><div class="lshelf">${BOOKS.map(b => bookInfo(b.id)
-    ? `<button data-l="book" data-id="${b.id}">${coverOf(b.id)}<span data-lb="${b.id}">${esc(b.name)}</span></button>`
-    : `<label>${coverOf(b.id)}<span>${esc(b.name)}</span><small data-lb="${b.id}">Chọn file PDF</small><input type="file" accept="application/pdf,.pdf" data-lfile="${b.id}" aria-label="File PDF ${esc(b.name)}"></label>`).join('')}</div>`;
-  h += '<h2>Các buổi đã học</h2>';
-  if (!ls.length) return h + '<p class="lnone">Chưa có buổi nào.</p>';
+  const h = `<div class="tuong">${BaiGiang.troi()}<div class="gioi"><div class="dau"><h1>Bài giảng</h1>${asBtn()}${T() ? '<button class="btn moi" data-l="new">＋ Buổi mới</button>' : ''}</div>${T()
+    ? `<h2>Mở sách để dạy</h2><div class="ke"><i class="van"></i><i class="cot"></i>${BOOKS.map(sachKe).join('')}</div>` : '<div class="ke trong"><i class="van"></i></div>'}</div></div><div class="gioi duoi"><h2>Các buổi đã học</h2>`;
+  if (!ls.length) return h + '<p class="lnone">Chưa có buổi nào.</p>' + foot() + '</div>';
   return h + '<div class="lrows">' + shown.map(l => `<div class="lrow"><button class="lopen" data-l="open" data-id="${l.id}"><span class="lpill">Buổi ${l.n}</span>
-    <span class="ln"><strong>${esc(l.title || 'Bài giảng')}</strong><em>${CLOCK}${fmtDay(l.at)}</em></span>
+    <span class="ln"><strong>${esc(l.title || 'Bài giảng')}</strong><em>${fmtDay(l.at)}</em></span>
     <span class="lc">${BOOKS.map(b => { const n = pagesIn(l, b.id).length; return n ? `<span title="${esc(b.name)}">${coverOf(b.id)}<b>${n}</b> trang</span>` : ''; }).join('')}</span></button>
-    ${T() ? `<button class="lic" data-l="name" data-id="${l.id}" aria-label="Đổi tên buổi ${l.n}" title="Đổi tên">✎</button><button class="lic" data-l="del" data-id="${l.id}" aria-label="Xoá buổi ${l.n}" title="Xoá">✕</button>` : ''}</div>`).join('') + '</div>' + more(ls.length, shown.length);
+    ${T() ? `<button class="lic" data-l="name" data-id="${l.id}" aria-label="Đổi tên buổi ${l.n}" title="Đổi tên">${SUA}</button><button class="lic" data-l="del" data-id="${l.id}" aria-label="Xoá buổi ${l.n}" title="Xoá">${XOA}</button>` : ''}</div>`).join('') + '</div>' + more(ls.length, shown.length) + foot() + '</div>';
 }
 function newLecture(){
   const nums = [...(window.DAYS || []).map(d => +String(d.label).replace(/\D+/g, '') || 0), ...lectures().map(l => l.n)];
@@ -363,7 +366,7 @@ async function answerImgs(les){
 /* ---------- Bấm nút ở trang tổng quan ---------- */
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-l]'); if (!b) return; const a = b.dataset.l, id = b.dataset.id;
-  const sure = fn => { if (b.dataset.sure) fn(); else { const t = b.textContent; b.dataset.sure = 1; b.classList.add('sure'); b.textContent = 'Xoá?'; setTimeout(() => { if (b.isConnected) { b.textContent = t; b.classList.remove('sure'); delete b.dataset.sure; } }, 3000); } };
+  const sure = fn => { if (b.dataset.sure) fn(); else { const t = b.innerHTML; b.dataset.sure = 1; b.classList.add('sure'); b.textContent = 'Xoá?'; setTimeout(() => { if (b.isConnected) { b.innerHTML = t; b.classList.remove('sure'); delete b.dataset.sure; } }, 3000); } };
   switch (a) {
     case 'as': asBong = !asBong; render(); break;
     case 'all': showAll = true; render(); break;
