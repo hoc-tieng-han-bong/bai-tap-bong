@@ -128,23 +128,31 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=c8"></script>
-<script src="content.js?v=c8"></script>
-<link rel="stylesheet" href="lecture.css?v=c8">
-<script src="lecture.js?v=c8"></script>
+<script src="config.js?v=c9"></script>
+<script src="content.js?v=c9"></script>
+<link rel="stylesheet" href="lecture.css?v=c9">
+<script src="lecture.js?v=c9"></script>
+<link rel="stylesheet" href="home.css?v=c9">
+<script src="home.js?v=c9"></script>
 </head>
 <body>
 <header><div class="hin">
   <div class="brand"><span class="logo" aria-hidden="true">🐻</span><span>Tiếng Hàn của Bong</span></div>
   <div class="tabs" role="group" aria-label="Trang">
+    <button id="tabHo" aria-pressed="true">Trang đầu</button>
     <button id="tabLe" aria-pressed="false">Bài giảng</button>
-    <button id="tabHw" aria-pressed="true">Bài tập</button>
+    <button id="tabHw" aria-pressed="false">Bài tập</button>
     <button id="tabWb" aria-pressed="false">Sách bài tập</button>
     <button id="tabLi" aria-pressed="false">Luyện nghe</button>
     <button id="tabVo" aria-pressed="false">Từ vựng</button>
   </div>
 
 </div></header>
+<section id="home" aria-label="Trang đầu" hidden>
+  <div class="chibar" id="chibar" hidden><span id="now"></span><button id="back" aria-label="Lùi lại một bài">‹</button><button id="next">Đã học xong bài này ›</button></div>
+  <div class="hero" id="hero"><div class="hi"><h1 id="hello"></h1><p id="cheer"></p></div><div class="here" id="here"></div><div class="goal" id="goal">Đỉnh núi sơ cấp 1</div><div class="tip" id="tip" hidden></div>
+    <p class="htask" id="htask"></p><button class="hgo" id="hgo" hidden></button><button class="hin2" id="hin" hidden>Nhập mã</button></div>
+</section>
 <div class="wrap" id="wrap">
   <div class="strip" id="strip"></div>
   <main id="main" style="display:flex;flex-direction:column;gap:16px"><section class="card">Đang tải…</section></main>
@@ -329,7 +337,7 @@ function barState(){
 }
 
 /* ---------- Trạng thái ---------- */
-let mode = 'S', tab = 'hw';
+let mode = 'S', tab = 'ho';
 let vocQ = '';
 // Buổi nào đang mở (gập/mở). Mặc định chỉ mở buổi mới nhất.
 // Mục lục: mặc định mọi buổi đều thu gọn, bấm ＋ để mở, − để thu lại.
@@ -612,6 +620,7 @@ function spy(force){
   });
 }
 function onRemote(keys){
+  if (tab === 'ho') { Home.update(homeInfo()); return; }
   if (tab === 'le' || tab === 'wb') return;
   const active = document.activeElement;
   if (active && active.tagName === 'TEXTAREA') { keys.forEach(k => { const id = k.split(':')[1]; pads[id] && pads[id].draw(); }); return; }
@@ -677,19 +686,37 @@ document.addEventListener('input', e => {
   if (e.target.matches('[data-note]')) { const k = 'mark:' + e.target.closest('[data-mark]').dataset.mark; put(k, { ...(get(k) || {}), note: e.target.value }); }
 });
 
+/* ---------- Trang đầu ---------- */
+function homeInfo(){
+  const day = DAYS[DAYS.length - 1], num = d => +String(d.label).replace(/\D+/g, '') || 0, Lx = window.Lecture || {}; let task = null;
+  const openHw = d => { history.pushState(null, '', '#bai-tap'); history.pushState({ d: d.id }, '', '#bai-tap'); tab = 'hw'; showDay(d.id); };
+  if (day && !submitted(day.id)) { const [a, b] = progress(day); task = { title: day.label + ': ' + String(day.title).replace(/^[\uac00-\ud7a3\s]+:\s*/, ''), sub: a >= b ? 'Làm xong hết rồi, nhớ nộp bài nhé' : a ? `Còn ${b - a} câu` : `${b} câu`, btn: a >= b ? 'Nộp bài' : 'Làm bài tập', go: () => openHw(day) }; }
+  const wb = !task && Lx.signed && Lx.signed() && Lx.todo && Lx.todo();
+  if (wb) task = { title: 'Sách bài tập: ' + wb.name, sub: wb.pages.length + ' trang', btn: 'Làm bài tập', go: () => visit('wb', 'sach-bai-tap') };
+  if (!task) task = { title: 'Em làm xong hết bài rồi!', sub: 'Ôn lại từ vựng một chút nhé', btn: 'Ôn từ vựng', go: () => visit('vo', 'tu-vung') };
+  const words = VOCAB.reduce((s, b) => s + b.words.length, 0), done = DAYS.reduce((s, d) => s + progress(d)[0], 0);
+  return { task, nums: [[Math.max(0, ...DAYS.map(num), Lx.lessons ? Lx.lessons() : 0) + ' buổi', 'đã học', () => visit('le', 'bai-giang')], [words + ' từ', 'đã học', () => visit('vo', 'tu-vung')], [done + ' câu', 'đã làm', () => visit('hw', 'bai-tap')]] };
+}
+window.HomeSync = () => { if (tab === 'ho') Home.update(homeInfo()); };
+
 /* ---------- Tab, chế độ, PIN ---------- */
 function render(){
+  const ho = tab === 'ho'; $('#home').hidden = !ho; document.body.classList.toggle('home', ho); $('#tabHo').setAttribute('aria-pressed', ho);
   $('#tabLe').setAttribute('aria-pressed', tab === 'le'); $('#tabHw').setAttribute('aria-pressed', tab === 'hw'); $('#tabWb').setAttribute('aria-pressed', tab === 'wb'); $('#tabLi').setAttribute('aria-pressed', tab === 'li'); $('#tabVo').setAttribute('aria-pressed', tab === 'vo');
   for (const k in pads) delete pads[k];
   const keep = active && active.dataset.item; setActive(null);
   renderStrip();
   const lx = tab === 'le' || tab === 'wb'; $('#strip').hidden = lx;
+  if (ho) { $('#main').innerHTML = ''; $('#penbar').hidden = true; document.body.classList.remove('pen'); Home.show(homeInfo()); return; }
   if (lx) Lecture.render($('#main'), tab); else if (tab === 'hw') renderHw(); else if (tab === 'li') renderListen(); else renderVocab();
   if (keep) setActive(document.querySelector(`#main [data-item="${CSS.escape(keep)}"]`));
   $('#penbar').hidden = lx || !Object.keys(pads).length; document.body.classList.toggle('pen', !$('#penbar').hidden); barState(); spy(true);
 }
-function route(){ const h = location.hash.slice(1); tab = h === 'bai-giang' ? 'le' : h === 'sach-bai-tap' ? 'wb' : h === 'luyen-nghe' ? 'li' : h === 'tu-vung' ? 'vo' : 'hw'; }
+function route(){ const h = location.hash.slice(1); tab = h === 'bai-giang' ? 'le' : h === 'sach-bai-tap' ? 'wb' : h === 'luyen-nghe' ? 'li' : h === 'tu-vung' ? 'vo' : h === 'bai-tap' ? 'hw' : 'ho'; }
 const go = (t, h) => { tab = t; history.replaceState(null, '', '#' + h); render(); scrollTo(0, 0); };
+const visit = (t, h) => { history.pushState(null, '', '#' + h); go(t, h); }; // đi từ trang đầu, nút Back quay lại được
+$('#tabHo').onclick = () => go('ho', 'trang-dau');
+$('#hin').onclick = () => visit('le', 'bai-giang');
 $('#tabLe').onclick = () => go('le', 'bai-giang');
 $('#tabWb').onclick = () => go('wb', 'sach-bai-tap');
 $('#tabHw').onclick = () => go('hw', 'bai-tap');

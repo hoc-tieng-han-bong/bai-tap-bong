@@ -605,7 +605,10 @@ async function prepare(){
     if (!G && !document.activeElement.matches('.lname')) render();
   } catch (e) {}
 }
-ready.then(() => { render(); prepare(); flush(); return pull(); }).then(c => { if (c && c.length) render(); }).catch(() => {});
-if (REMOTE) setInterval(() => { if (!V && !G && !document.hidden && auth) pull().then(c => { if (c.length && !document.activeElement.matches('.lname')) render(); }).catch(() => {}); }, 15000);
-window.Lecture = { render: (main, which) => { G = null; showAll = false; render(main, which); } };
+const tell = () => window.HomeSync && window.HomeSync(); // trang đầu cập nhật theo
+ready.then(() => { render(); tell(); prepare(); flush(); return pull(); }).then(c => { if (c && c.length) { render(); tell(); } }).catch(() => {});
+if (REMOTE) setInterval(() => { if (!V && !G && !document.hidden && auth) pull().then(c => { if (c.length) tell(); if (c.length && !document.activeElement.matches('.lname')) render(); }).catch(() => {}); }, 15000);
+window.Lecture = { render: (main, which) => { G = null; showAll = false; render(main, which); },
+  teacher: T, signed: signedIn, route: () => +(R.lotrinh || {}).eps || 0, setRoute: n => put('lotrinh', { eps: n, at: Date.now() }), // chỉ mã của chị ghi được
+  lessons: () => Math.max(0, ...lectures().map(l => l.n)), todo: () => asgs().filter(a => !sent(a))[0] && { ...asgs().filter(a => !sent(a))[0], name: lesName(asgs().filter(a => !sent(a))[0].les) } };
 })();
