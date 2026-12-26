@@ -347,7 +347,7 @@ document.addEventListener('change', async e => {
 });
 
 /* ---------- Bộ xem sách ----------
-   teach: chị dạy, lật từng trang · view: Bong xem bài giảng · hw: Bong làm bài · mark: chị chữa. Ba kiểu sau cuộn dọc. */
+   teach: chị dạy, cuộn qua cả cuốn · view: Bong xem các trang của buổi · hw: Bong làm bài · mark: chị chữa. */
 let V = null;
 const lec = () => R['lec:' + V.id];
 const btn = (k, t, x = '') => `<button class="lb" data-v2="${k}" ${x}>${t}</button>`;
@@ -355,14 +355,14 @@ const tool = (k, t, x = '') => `<button class="lb" data-tool="${k}" ${x}>${t}</b
 function shell(mode, id, label, top, bot){
   closeView();
   const el = document.createElement('div'); el.className = 'lv lv-' + mode; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label);
-  el.innerHTML = `<div class="lvtop">${top}<button class="lvx" data-v2="close" aria-label="Đóng">✕</button></div><div class="lvbody"><aside class="lvside2"></aside><div class="lvstage" tabindex="0"><div class="lvlist"></div><div class="lvmsg" hidden></div></div><aside class="lvans" hidden></aside>
-    ${mode === 'teach' ? '<button class="lvar l" data-v2="prev" aria-label="Trang trước">‹</button><button class="lvar r" data-v2="next" aria-label="Trang sau">›</button>' : ''}</div><div class="lvbot">${bot}</div>`;
+  el.innerHTML = `<div class="lvtop">${top}<button class="lvx" data-v2="close" aria-label="Đóng">✕</button></div><div class="lvbody"><aside class="lvside2"></aside><div class="lvstage" tabindex="0"><div class="lvlist"></div><div class="lvmsg" hidden></div></div><aside class="lvans" hidden></aside></div><div class="lvbot">${bot}</div>`;
   document.body.appendChild(el); document.documentElement.style.overflow = 'hidden';
   const q = s => el.querySelector(s);
   V = { mode, id, el, q, teach: mode === 'teach', stage: q('.lvstage'), list: q('.lvlist'), msg: q('.lvmsg'), side: q('.lvside2'), items: [], at: {}, hist: [], zoom: 1, seq: 0, page: 1, showInk: true, tool: 'pen', prevFocus: document.activeElement };
   V.pen = mode === 'teach' || mode === 'mark'; const me = V;
   el.addEventListener('click', onView); gestures(me);
-  V.ro = new ResizeObserver(() => { clearTimeout(me.rt); me.rt = setTimeout(() => V === me && relayout(), 100); }); V.ro.observe(V.stage);
+  V.ro = new ResizeObserver(() => { clearTimeout(me.rt); me.rt = setTimeout(() => { if (V !== me) return; me.teach && me.items.length ? zoomAt(me.zoom) : relayout(); }, 100); }); V.ro.observe(V.stage);
+  if (V.teach) V.stage.addEventListener('scroll', () => { if (!me.sr) me.sr = requestAnimationFrame(() => { me.sr = 0; V === me && seePage(); }); }, { passive: true });
   V.stage.focus({ preventScroll: true });
   if (REMOTE) { sync(); V.timer = setInterval(sync, 4000); }
   return V;
@@ -413,7 +413,7 @@ async function sync(){
   } catch (e) {}
 }
 function closeView(){
-  if (!V) return; const me = V, l0 = R['lec:' + me.id]; V = null; clearInterval(me.timer); me.ro.disconnect(); me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
+  if (!V) return; const me = V, l0 = R['lec:' + me.id]; savePos(); V = null; clearInterval(me.timer); me.ro.disconnect(); me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
   if (me.teach && l0 && !l0.pages.length && !l0.title) put('lec:' + me.id, { ...l0, del: true }); // mở ra rồi đóng, chưa dạy gì
   me.el.remove(); document.documentElement.style.overflow = ''; flush(); render(); me.prevFocus && me.prevFocus.isConnected && me.prevFocus.focus();
 }
@@ -427,27 +427,39 @@ function nav(){
   g.hidden = V.book !== WB.id || p < (L[0] || [0, 1e9])[1] || p >= WB.answersFrom; const on = asgs().some(x => x.n === lec().n && x.pages.includes(p)); g.textContent = on ? '✓ Đã giao' : 'Giao trang này'; g.setAttribute('aria-pressed', on);
 }
 async function turnTo(book, p){
-  const pdf = await showPages(book, [Math.max(1, p)], true); if (!pdf || !V) return;
-  V.q('.lvgo input').value = V.page - offOf(book) > 0 ? V.page - offOf(book) : ''; V.q('.lvgo span').textContent = '/ ' + (pdf.numPages - offOf(book));
-  const pos = R.pos || {}; if (pos.book !== book || pos[book] !== V.page) put('pos', { ...pos, book, [book]: V.page });
+  savePos(); p = Math.max(1, p);
+  if (V.book === book && V.items.length) { toPage(p); return; }
+  const me = V, pdf = await showPages(book, null, p); if (!pdf || V !== me) return;
+  V.q('.lvgo span').textContent = '/ ' + (pdf.numPages - offOf(book)); pageNo(); savePos();
+}
+/* Dạy: cả cuốn nằm trong một dải cuộn dọc, trang nào tới gần mới vẽ */
+const pageNo = () => { const i = V.q('.lvgo input'), n = V.page - offOf(V.book); if (document.activeElement !== i) i.value = n > 0 ? n : ''; };
+function savePos(){ if (!V || !V.teach || !V.items.length) return; clearTimeout(V.posT); const pos = R.pos || {}, b = V.book; if (pos.book !== b || pos[b] !== V.page) put('pos', { ...pos, book: b, [b]: V.page }); }
+function toPage(p){
+  const it = V.items[Math.min(V.items.length, p) - 1]; if (!it) return; relayout(); V.stage.scrollTop = it.el.offsetTop - 10; V.page = it.p; nav(); pageNo();
+}
+function seePage(){
+  if (V.cur || !V.items.length) return; const y = V.stage.scrollTop + V.stage.clientHeight * .4, a = V.items; let lo = 0, hi = a.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m].el.offsetTop <= y) lo = m; else hi = m - 1; }
+  if (a[lo].p === V.page) return; V.page = a[lo].p; nav(); pageNo(); const me = V; clearTimeout(me.posT); me.posT = setTimeout(() => V === me && savePos(), 1200);
 }
 function showBook(book){ const ps = pagesIn(lec(), book).map(x => x.p); if (V.book && V.items.length) V.at[V.book] = V.stage.scrollTop; return showPages(book, ps); }
 async function showPages(book, ps, clamp){
-  const me = V, n = ++me.seq, same = me.book === book && me.items.length; me.book = book; me.hist = []; me.cur = null; if (clamp) me.page = ps[0]; if (me.mode === 'teach' || me.mode === 'view') nav();
+  const me = V, n = ++me.seq, same = me.book === book && me.items.length; me.book = book; me.hist = []; me.cur = null; if (clamp) { me.page = clamp; me.items = []; } if (me.mode === 'teach' || me.mode === 'view') nav();
   me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
-  if (!ps.length) { me.items = []; say(''); me.list.innerHTML = '<div class="lvpg lvblank">Hôm nay không học sách này</div>'; relayout(); return null; }
+  if (ps && !ps.length) { me.items = []; say(''); me.list.innerHTML = '<div class="lvpg lvblank">Hôm nay không học sách này</div>'; relayout(); return null; }
   try {
     if (!same) say('Đang mở sách…');
     const pdf = await openBook(book, x => { if (V === me && n === me.seq) say(`Đang tải sách… ${x}%`); }); if (V !== me || n !== me.seq) return null;
     if (!pdf) { say('Chưa có sách này trên máy.'); return null; }
-    if (clamp) { ps = [Math.min(pdf.numPages, ps[0])]; me.page = ps[0]; me.total = pdf.numPages; }
-    const items = await Promise.all(ps.filter(p => p <= pdf.numPages).map(async p => ({ p, pp: await pdf.getPage(p) }))); if (V !== me || n !== me.seq) return null;
+    let items;
+    if (clamp) { me.page = Math.min(pdf.numPages, clamp); me.total = pdf.numPages; me.pdf = pdf; const v = (await pdf.getPage(me.page)).getViewport({ scale: 1 }); items = Array.from({ length: pdf.numPages }, (_, i) => ({ p: i + 1, v })); }
+    else items = await Promise.all(ps.filter(p => p <= pdf.numPages).map(async p => ({ p, pp: await pdf.getPage(p) }))); if (V !== me || n !== me.seq) return null;
     me.list.textContent = '';
-    for (const it of items) { it.v = it.pp.getViewport({ scale: 1 }); it.el = document.createElement('div'); it.el.className = 'lvpg' + (me.pen ? '' : ' ro'); it.el.innerHTML = '<canvas></canvas><canvas></canvas><canvas></canvas>'; it.c = [...it.el.children]; me.list.appendChild(it.el); bindPen(me, it); }
+    for (const it of items) { if (it.pp) it.v = it.pp.getViewport({ scale: 1 }); it.el = document.createElement('div'); it.el.className = 'lvpg' + (me.pen ? '' : ' ro'); it.el.innerHTML = '<canvas></canvas><canvas></canvas><canvas></canvas>'; it.c = [...it.el.children]; it.c.forEach(c => { c.width = 0; }); me.list.appendChild(it.el); bindPen(me, it); }
     if (!me.teach) me.list.insertAdjacentHTML('beforeend', '<div class="lvend">Hết</div>');
-    me.items = items; say(''); if (me.teach) nav(); relayout(); me.stage.scrollTop = me.teach ? 0 : me.at[book] || 0;
-    if (me.teach) { items[0].vis = true; paintItem(items[0]); }
-    else { me.io = new IntersectionObserver(es => { for (const e of es) { const it = items.find(x => x.el === e.target); it.vis = e.isIntersecting; if (it.vis) paintItem(it); else { it.task && it.task.cancel(); it.c.forEach(c => { c.width = 0; }); it.w = 0; } } }, { root: me.stage, rootMargin: '900px 0px' }); items.forEach(it => me.io.observe(it.el)); }
+    me.items = items; say(''); if (me.teach) toPage(me.page); else { relayout(); me.stage.scrollTop = me.at[book] || 0; }
+    { const byEl = new Map(items.map(x => [x.el, x])); me.io = new IntersectionObserver(es => { for (const e of es) { const it = byEl.get(e.target); it.vis = e.isIntersecting; if (it.vis) paintItem(it); else { it.task && it.task.cancel(); it.c.forEach(c => { c.width = 0; }); it.w = 0; } } }, { root: me.stage, rootMargin: '900px 0px' }); items.forEach(it => me.io.observe(it.el)); }
     return pdf;
   } catch (e) { if (V === me && n === me.seq) say('Không mở được sách. Kiểm tra mạng rồi thử lại nhé.'); return null; }
 }
@@ -457,11 +469,18 @@ function baseW(ratio){
   if (!wide) return sw - 16; const fit = (V.stage.clientHeight - 28) / ratio;
   return Math.min(avail, Math.max(fit, matchMedia('(pointer:coarse)').matches || V.mode === 'hw' || V.mode === 'mark' ? 720 : 0));
 }
+function sizeItem(it){ const r = it.v.height / it.v.width, w = Math.round(baseW(r) * V.zoom); it.el.style.width = w + 'px'; it.el.style.height = Math.round(w * r) + 'px'; }
 function relayout(){
   const bl = V.list.querySelector('.lvblank'); if (bl) { const w = baseW(1.377); bl.style.width = w + 'px'; bl.style.height = w * 1.377 + 'px'; }
-  for (const it of V.items) { const r = it.v.height / it.v.width, w = Math.round(baseW(r) * V.zoom); it.el.style.width = w + 'px'; it.el.style.height = Math.round(w * r) + 'px'; if (it.vis) paintItem(it); }
+  let r0, w0; for (const it of V.items) { const r = it.v.height / it.v.width; if (r !== r0) { r0 = r; w0 = Math.round(baseW(r) * V.zoom); } it.el.style.width = w0 + 'px'; it.el.style.height = Math.round(w0 * r) + 'px'; }
+  for (const it of V.items) if (it.vis) paintItem(it);
 }
 async function paintItem(it){
+  if (!it.pp) {
+    if (it.ld) return; it.ld = true; const me = V; let pp; try { pp = await me.pdf.getPage(it.p); } catch (e) {} it.ld = false;
+    if (!pp || V !== me || !me.items.includes(it)) return; it.pp = pp; const v = pp.getViewport({ scale: 1 });
+    if (Math.abs(v.height / v.width - it.v.height / it.v.width) > .002) { it.v = v; sizeItem(it); } else it.v = v; if (!it.vis) return;
+  }
   const w = parseInt(it.el.style.width, 10), h = parseInt(it.el.style.height, 10); if (!w || it.w === w) return; it.w = w;
   const k = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (w * h))), tmp = document.createElement('canvas'); tmp.width = Math.round(w * k); tmp.height = Math.round(h * k);
   for (const c of it.c.slice(1)) { c.width = tmp.width; c.height = tmp.height; } inkAll(it); it.task && it.task.cancel();
@@ -497,15 +516,13 @@ function gestures(me){
 }
 function step(d){ const n = V.page + d; if (V.total && n >= 1 && n <= V.total) turnTo(V.book, n); }
 function setTool(t){ V.tool = t; V.el.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); }
-function addPage(){ if (V.teach && !inLec()) { put('lec:' + V.id, { ...lec(), pages: [...lec().pages, { b: V.book, p: V.page }] }); nav(); } }
+function addPage(p = V.page){ if (V.teach && !lec().pages.some(x => x.b === V.book && x.p === p)) { put('lec:' + V.id, { ...lec(), pages: [...lec().pages, { b: V.book, p }] }); nav(); } }
 function onView(e){
   const b = e.target.closest('button'); if (!b || !V) return;
   if (b.dataset.sec) { const k = b.dataset.sec; if (k !== V.book) V.teach ? turnTo(k, (R.pos || {})[k] || 1) : showBook(k); return; }
   if (b.dataset.tool) { setTool(b.dataset.tool); return; }
   switch (b.dataset.v2) {
     case 'close': closeView(); break;
-    case 'prev': step(-1); break;
-    case 'next': step(1); break;
     case 'in': zoomAt(V.zoom * 1.2); break;
     case 'out': zoomAt(V.zoom / 1.2); break;
     case 'undo': undo(); break;
@@ -525,8 +542,8 @@ document.addEventListener('keydown', e => {
   if (!V || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === 'Escape') closeView();
   else if (V.pen && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-  else if (V.teach && (e.key === 'ArrowLeft' || e.key === 'PageUp')) { e.preventDefault(); step(-1); }
-  else if (V.teach && (e.key === 'ArrowRight' || e.key === 'PageDown')) { e.preventDefault(); step(1); }
+  else if (V.teach && e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  else if (V.teach && e.key === 'ArrowRight') { e.preventDefault(); step(1); }
 });
 
 /* ---------- Bút ---------- */
@@ -569,7 +586,7 @@ function bindPen(me, it){
   });
   const up = e => {
     if (e.pointerId !== me.pid) return; me.pid = null; if (er) { er = false; return; } const st = me.cur; me.cur = null; if (!st || V !== me) return;
-    const ink = inkAt(myKey(it.p)); me.hist.push({ p: it.p, ink }); save(it.p, [...ink, st]); addPage(); stroke(it.c[1].getContext('2d'), st); clean(cv);
+    const ink = inkAt(myKey(it.p)); me.hist.push({ p: it.p, ink }); save(it.p, [...ink, st]); addPage(it.p); stroke(it.c[1].getContext('2d'), st); clean(cv);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up); cv.addEventListener('contextmenu', e => me.pen && e.preventDefault());
 }
