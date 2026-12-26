@@ -534,16 +534,17 @@ async function paintItem(it){
   const w = parseInt(it.el.style.width, 10), h = parseInt(it.el.style.height, 10); if (!w || it.w === w) return; it.w = w;
   const k = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (w * h))), tmp = document.createElement('canvas'); tmp.width = Math.round(w * k); tmp.height = Math.round(h * k);
   for (const c of it.c.slice(1)) { c.width = tmp.width; c.height = tmp.height; } inkAll(it); it.task && it.task.cancel();
-  const me = V, ok = () => V === me && it.vis && it.w === w, draw = async pp => {
+  const me = V, ok = () => V === me && it.vis && it.w === w, draw = async (pp, ss = 1) => { // ss: vẽ to hơn rồi thu lại, chữ nhỏ mới mịn
+    const W1 = it.c[1].width, H1 = it.c[1].height; tmp.width = Math.round(W1 * ss); tmp.height = Math.round(H1 * ss);
     const g = tmp.getContext('2d'); g.clearRect(0, 0, tmp.width, tmp.height); const task = it.task = pp.render({ canvasContext: g, viewport: pp.getViewport({ scale: tmp.width / pp.getViewport({ scale: 1 }).width }) });
     try { await task.promise; } catch (e) { return; } if (it.task !== task || !ok()) return;
-    it.c[0].width = tmp.width; it.c[0].height = tmp.height; it.c[0].getContext('2d').drawImage(tmp, 0, 0); it.el.classList.remove('cho');
+    it.c[0].width = W1; it.c[0].height = H1; const o = it.c[0].getContext('2d'); o.imageSmoothingQuality = 'high'; o.drawImage(tmp, 0, 0, W1, H1); tmp.width = 0; it.el.classList.remove('cho');
   };
   if (me.net) {
     if (!it.c[0].width) { it.el.classList.add('cho'); const b = await me.base; if (!ok()) return; if (b) try { await draw(await b.getPage(it.p)); } catch (e) {} } // bản cũ hiện trước
     await wait(180); if (!ok()) return; // lướt nhanh qua thì khỏi tải
   }
-  await draw(it.pp);
+  await draw(it.pp, me.net ? Math.max(1, Math.min(3, 1600 / it.c[1].width)) : 1);
 }
 /* Phóng to đúng chỗ đang nhìn */
 function zoomAt(z, cx, cy){
