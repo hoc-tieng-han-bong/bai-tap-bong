@@ -482,7 +482,7 @@ async function sync(){
   } catch (e) {}
 }
 function closeView(popped){
-  if (!V) return; const me = V, l0 = R['lec:' + me.id]; savePos(); V = null; clearInterval(me.timer); me.ro.disconnect(); me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
+  if (!V) return; ngStop(); const me = V, l0 = R['lec:' + me.id]; savePos(); V = null; clearInterval(me.timer); me.ro.disconnect(); me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
   if (me.teach && l0 && !l0.pages.length && !l0.title) put('lec:' + me.id, { ...l0, del: true }); // mở ra rồi đóng, chưa dạy gì
   me.el.remove(); document.documentElement.style.overflow = ''; flush(); render(); me.prevFocus && me.prevFocus.isConnected && me.prevFocus.focus(); if (!popped) unstep('v');
 }
@@ -514,7 +514,7 @@ function seePage(){
 }
 function showBook(book){ const ps = pagesIn(lec(), book).map(x => x.p); if (V.book && V.items.length) V.at[V.book] = V.stage.scrollTop; return showPages(book, ps); }
 async function showPages(book, ps, clamp){
-  const me = V, n = ++me.seq, same = me.book === book && me.items.length; me.book = book; me.hist = []; me.cur = null; if (clamp) { me.page = clamp; me.items = []; } if (me.mode === 'teach' || me.mode === 'view') nav();
+  const me = V, n = ++me.seq, same = me.book === book && me.items.length; if (ng && ng.b !== book) ngStop(); me.book = book; me.hist = []; me.cur = null; if (clamp) { me.page = clamp; me.items = []; } if (me.mode === 'teach' || me.mode === 'view') nav();
   me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
   if (ps && !ps.length) { me.items = []; say(''); me.list.innerHTML = '<div class="lvpg lvblank">Hôm nay không học sách này</div>'; relayout(); return null; }
   try {
@@ -525,7 +525,7 @@ async function showPages(book, ps, clamp){
     if (clamp) { me.page = Math.min(pdf.numPages, clamp); me.total = pdf.numPages; me.pdf = pdf; const v = (await pdf.getPage(me.page)).getViewport({ scale: 1 }); items = Array.from({ length: pdf.numPages }, (_, i) => ({ p: i + 1, v })); }
     else items = await Promise.all(ps.filter(p => p <= pdf.numPages).map(async p => ({ p, pp: await pdf.getPage(p) }))); if (V !== me || n !== me.seq) return null;
     me.list.textContent = '';
-    for (const it of items) { if (it.pp) it.v = it.pp.getViewport({ scale: 1 }); it.el = document.createElement('div'); it.el.className = 'lvpg' + (me.pen ? '' : ' ro'); it.el.innerHTML = '<canvas></canvas><canvas></canvas><canvas></canvas>'; it.c = [...it.el.children]; it.c.forEach(c => { c.width = 0; }); me.list.appendChild(it.el); bindPen(me, it); }
+    for (const it of items) { if (it.pp) it.v = it.pp.getViewport({ scale: 1 }); it.el = document.createElement('div'); it.el.className = 'lvpg' + (me.pen ? '' : ' ro'); it.el.innerHTML = '<canvas></canvas><canvas></canvas><canvas></canvas>'; it.c = [...it.el.children]; it.el.insertAdjacentHTML('beforeend', ngButtons(book, it.p)); it.c.forEach(c => { c.width = 0; }); me.list.appendChild(it.el); bindPen(me, it); }
     if (!me.teach) me.list.insertAdjacentHTML('beforeend', '<div class="lvend">Hết</div>');
     me.items = items; say(''); if (me.teach) toPage(me.page); else { relayout(); me.stage.scrollTop = me.at[book] || 0; }
     { const byEl = new Map(items.map(x => [x.el, x])); me.io = new IntersectionObserver(es => { for (const e of es) { const it = byEl.get(e.target); it.vis = e.isIntersecting; if (it.vis) paintItem(it); else { it.task && it.task.cancel(); it.c.forEach(c => { c.width = 0; }); it.w = 0; } } }, { root: me.stage, rootMargin: '900px 0px' }); items.forEach(it => me.io.observe(it.el)); }
@@ -580,6 +580,7 @@ async function paintItem(it){
     await wait(180); if (!ok()) return; // lướt nhanh qua thì khỏi tải
   }
   await draw(it.pp, me.net ? Math.max(1, Math.min(3, 1600 / it.c[1].width)) : 1);
+  if (ok() && REMOTE) for (const [n] of (ngAt[me.book] || {})[it.p] || []) ngGet(me.book, n).catch(() => {}); // tải sẵn để bấm là nghe ngay
 }
 /* Phóng to đúng chỗ đang nhìn */
 function zoomAt(z, cx, cy){
@@ -603,7 +604,7 @@ function gestures(me){
   s.addEventListener('touchend', e => {
     if (pin) { if (e.touches.length < 2) { const p = pin; pin = null; me.list.style.transform = ''; if (Math.abs(p.r - 1) > .03) zoomAt(p.z * p.r, p.x, p.y); tap = 0; } return; }
     if (pan && pan.m) { let v = e.timeStamp - pan.t < 60 ? pan.vy * 16 : 0; const go = () => { if (Math.abs(v) < .4 || V !== me) return; s.scrollTop -= v; v *= .95; raf = requestAnimationFrame(go); }; go(); pan = null; tap = 0; return; }
-    pan = null; if (me.pid != null || me.finger) return; const n = e.timeStamp; if (n - tap < 320) { const t = e.changedTouches[0]; tap = 0; if (Math.abs(me.zoom - 1) > .02) zoomAt(1, t.clientX, t.clientY); } else tap = n;
+    pan = null; if (me.pid != null || me.finger || e.target.closest('button')) return; const n = e.timeStamp; if (n - tap < 320) { const t = e.changedTouches[0]; tap = 0; if (Math.abs(me.zoom - 1) > .02) zoomAt(1, t.clientX, t.clientY); } else tap = n;
   });
   s.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); zoomAt(me.zoom * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); } }, { passive: false });
 }
@@ -614,6 +615,8 @@ function onView(e){
   const b = e.target.closest('button'); if (!b || !V) return;
   if (b.dataset.sec) { const k = b.dataset.sec; if (k !== V.book) V.teach ? turnTo(k, (R.pos || {})[k] || 1) : showBook(k); return; }
   if (b.dataset.tool) { setTool(b.dataset.tool); return; }
+  if (b.dataset.nghe) { ngPlay(V.book, +b.dataset.nghe); V.stage.focus({ preventScroll: true }); return; }
+  if (b.dataset.ng) { ngCtl(b.dataset.ng); return; }
   switch (b.dataset.v2) {
     case 'close': closeView(); break;
     case 'in': zoomAt(V.zoom * 1.2); break;
@@ -638,6 +641,59 @@ document.addEventListener('keydown', e => {
   else if (V.teach && e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
   else if (V.teach && e.key === 'ArrowRight') { e.preventDefault(); step(1); }
 });
+
+/* ---------- File nghe của sách ----------
+   Mỗi hình tai nghe trên trang có một nút. File ở kho riêng, tải về lần đầu rồi nhớ trên máy. */
+const NGK = ['Hội thoại 1', 'Phát âm', 'Hội thoại 2', 'Biểu hiện hữu ích', 'Luyện nghe EPS-TOPIK'], PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>', PAUSE = PLAY.replace('M7 4.5v15l12.5-7.5z', 'M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z');
+const ngAt = {}; for (const b of BOOKS) if (b.nghe) { const m = ngAt[b.id] = {}; b.nghe.at.split(';').forEach((s, i) => { const [p, x, y] = s.split(',').map(Number); (m[p] = m[p] || []).push([i + 1, x, y]); }); }
+let AU = null, ng = null, ngSlow = false; // ng: { b sách, n track, url }
+const ngFile = {}, ngName = n => n < 28 ? 'Phần mở đầu' : `Bài ${Math.floor((n - 28) / 5) + 1} · ${NGK[(n - 28) % 5]}`;
+function ngGet(b, n){
+  const cf = BOOKS.find(x => x.id === b).nghe, k = `nghe:${cf.path}:${n}`; if (ngFile[k]) return ngFile[k];
+  const job = (async () => {
+    const old = await idbGet('files', k).catch(() => null); if (old) return old;
+    for (let i = 0;; i++) try {
+      const r = await fetch(`${BASE}/storage/v1/object/authenticated/${C.bucket}/${cf.path}-${n}.pdf`, { headers: await headers() }); if (!r.ok) throw new Error('nghe ' + r.status);
+      const d = new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }); idbSet('files', k, d).catch(() => {}); return d;
+    } catch (e) { if (!auth || i > 2) throw e; await wait(500 * 2 ** i); }
+  })();
+  ngFile[k] = job; job.then(() => { delete ngFile[k]; }, () => { delete ngFile[k]; }); return job;
+}
+const ngButtons = (b, p) => ((ngAt[b] || {})[p] || []).map(([n, x, y]) => { const l = n === 27; return `<button class="ngb${l ? ' trai' : ''}" data-nghe="${n}" aria-label="Nghe track ${n}, ${ngName(n)}" style="top:${y / 10}%;${l ? `right:${(977 - x) / 10}%` : `left:${(x - 23) / 10}%`}"><i><span class="a">${PLAY}</span><span class="b">${PAUSE}</span></i></button>`; }).join('');
+const mmss = s => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
+function ngBar(txt){
+  if (!V) return; let t = V.q('.ngt');
+  if (!t) {
+    V.q('.lvbody').insertAdjacentHTML('beforeend', `<div class="ngt" role="group" aria-label="Đang nghe" hidden><p></p><button data-ng="back" aria-label="Tua lại 5 giây">↺ 5s</button><button data-ng="play" class="ngp"></button><button data-ng="slow">Chậm</button><button data-ng="off" aria-label="Tắt nghe">✕</button><label><span>0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Chỗ đang nghe"><span>0:00</span></label></div>`);
+    t = V.q('.ngt'); const r = t.querySelector('input'); r.oninput = () => { if (AU.duration) AU.currentTime = r.value / 1000 * AU.duration; }; r.onchange = () => V && V.stage.focus();
+  }
+  t.hidden = !ng; const on = !!ng && !AU.paused && !txt;
+  V.el.querySelectorAll('.ngb').forEach(b => b.classList.toggle('on', !!ng && ng.b === V.book && +b.dataset.nghe === ng.n && on)); if (!ng) return;
+  t.querySelector('p').innerHTML = `<b>Track ${ng.n}</b>${txt || ngName(ng.n)}`; const p = t.querySelector('.ngp'); p.innerHTML = on ? PAUSE : PLAY; p.setAttribute('aria-label', on ? 'Dừng' : 'Nghe');
+  t.querySelector('[data-ng=slow]').setAttribute('aria-pressed', ngSlow); ngTime();
+}
+function ngTime(){ const t = V && V.q('.ngt'); if (!t || !ng) return; const s = t.querySelectorAll('span'), d = ng.url ? AU.duration : 0, c = ng.url ? AU.currentTime : 0; s[0].textContent = mmss(c); s[1].textContent = mmss(d); t.querySelector('input').value = d ? c / d * 1000 : 0; }
+const ngRate = () => { AU.defaultPlaybackRate = AU.playbackRate = ngSlow ? .75 : 1; };
+function ngGo(){ AU.play().catch(() => ngBar()); }
+async function ngPlay(b, n){
+  if (!AU) { AU = new Audio(); AU.preservesPitch = true; ['play', 'pause', 'ended'].forEach(k => AU.addEventListener(k, () => ng && ng.url && ngBar())); AU.addEventListener('timeupdate', ngTime); AU.addEventListener('loadedmetadata', ngTime); }
+  if (ng && ng.b === b && ng.n === n && ng.url) { AU.paused ? ngGo() : AU.pause(); return; }
+  if (ng && ng.url) URL.revokeObjectURL(ng.url); AU.pause(); const me = ng = { b, n };
+  // iPhone chỉ cho phát ngay trong lúc bấm: phát một đoạn lặng trước, tải xong thì thay file thật vào
+  AU.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; AU.play().catch(() => {}); ngBar('Đang tải…');
+  try { const f = await ngGet(b, n); if (ng !== me) return; me.url = URL.createObjectURL(f); AU.src = me.url; ngRate(); ngGo(); ngBar(); }
+  catch (e) { if (ng === me) ngBar('Chưa tải được, bấm nghe lại nhé'); }
+}
+function ngStop(){ if (!ng) return; const u = ng.url; ng = null; AU.pause(); AU.removeAttribute('src'); u && URL.revokeObjectURL(u); ngBar(); }
+function ngCtl(k){
+  if (!ng) return; if (k === 'off') { ngStop(); V.stage.focus(); return; } if (k === 'play') { ngPlay(ng.b, ng.n); return; }
+  if (k === 'slow') { ngSlow = !ngSlow; ngRate(); ngBar(); return; } if (ng.url) { AU.currentTime = Math.max(0, AU.currentTime - 5); if (AU.paused) ngGo(); }
+}
+/* Đưa file nghe lên kho riêng (chỉ mã của chị) */
+async function addNghe(b, n, blob){
+  const cf = BOOKS.find(x => x.id === b).nghe, r = await fetch(`${BASE}/storage/v1/object/${C.bucket}/${cf.path}-${n}.pdf`, { method: 'POST', headers: { ...await headers(), 'Content-Type': 'application/pdf' }, body: blob.slice(0, blob.size, 'application/pdf') });
+  if (!r.ok) throw new Error(n + ' ' + r.status + ' ' + await r.text());
+}
 
 /* ---------- Bút ---------- */
 COLORS.work = '#1B3A9A';
@@ -701,7 +757,7 @@ async function prepare(){
 const tell = () => window.HomeSync && window.HomeSync(); // trang đầu cập nhật theo
 ready.then(() => { render(); tell(); prepare(); flush(); return pull(); }).then(c => { if (c && c.length) { render(); tell(); } }).catch(() => {});
 if (REMOTE) setInterval(() => { if (!V && !G && !document.hidden && auth) pull().then(c => { if (c.length) tell(); if (c.length && !document.activeElement.matches('.lname')) render(); }).catch(() => {}); }, 15000);
-window.Lecture = { addSharp, recut, render: (main, which) => { G = null; showAll = false; render(main, which); },
+window.Lecture = { addSharp, recut, addNghe, render: (main, which) => { G = null; showAll = false; render(main, which); },
   teacher: T, signed: signedIn, route: () => +(R.lotrinh || {}).eps || 0, setRoute: n => put('lotrinh', { eps: n, at: Date.now() }), // chỉ mã của chị ghi được
   plan: () => R.lich, setPlan: d => put('lich', { ...d, at: Date.now() }),
   work: () => { const as = asgs(), f = as.find(a => !sent(a)) || as[0]; if (!f) return null; const g = as.filter(a => a.n === f.n), sum = k => g.reduce((s, a) => s + k(a), 0); return { n: f.n, total: sum(a => a.pages.length), done: sum(a => sent(a) ? a.pages.length : doneP(a)), ok: g.every(sent) }; },
