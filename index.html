@@ -128,10 +128,10 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=c5"></script>
-<script src="content.js?v=c5"></script>
-<link rel="stylesheet" href="lecture.css?v=c5">
-<script src="lecture.js?v=c5"></script>
+<script src="config.js?v=c6"></script>
+<script src="content.js?v=c6"></script>
+<link rel="stylesheet" href="lecture.css?v=c6">
+<script src="lecture.js?v=c6"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -149,6 +149,9 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
   <div class="strip" id="strip"></div>
   <main id="main" style="display:flex;flex-direction:column;gap:16px"><section class="card">Đang tải…</section></main>
 </div>
+<div id="penbar" role="toolbar" aria-label="Bút viết" hidden>
+  <button data-act="pen" aria-pressed="true">✏️ <span>Bút</span></button><button data-act="eraser" aria-pressed="false">🧽 <span>Tẩy</span></button>
+  <button data-act="undo" disabled>↶ <span>Hoàn tác</span></button><button data-act="clear" disabled>Xoá</button></div>
 <button id="toTop" aria-label="Lên đầu trang" title="Lên đầu trang">⬆</button>
 <div class="dlg" id="pinDlg" role="dialog" aria-modal="true" aria-labelledby="pinT">
   <div><h2 id="pinT">Chị chữa bài</h2>
@@ -235,11 +238,12 @@ function playSrc(src, btn, text, rate){
 /* ---------- Ô viết tay (bút / chuột / cảm ứng) ---------- */
 const W = 1000;
 const pads = {};
+let tool = 'pen', active = null; const hist = []; // bút đang chọn, câu đang viết, các bước để hoàn tác
 let fontsReady = false;
 function Pad(el, key, h, opt={}){
   const cv = document.createElement('canvas'); el.appendChild(cv);
   const ctx = cv.getContext('2d');
-  const p = { key, h, tool: 'pen', cur: null };
+  const p = { key, h, cur: null };
   const rows = opt.rows || 1;
   function size(){ const r = el.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1; cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.width * h / W * dpr); cv.style.height = (r.width * h / W) + 'px'; draw(); }
   function layer(name){ return ((get((name === 't' ? 'mark:' : 'work:') + key) || {}).ink) || []; }
@@ -258,7 +262,7 @@ function Pad(el, key, h, opt={}){
       ctx.strokeStyle = '#E9E9EC'; ctx.lineWidth = lw;
       for (let i = 1; i <= rows; i++) { const y = Math.round(i * h / rows - h / rows * 0.22); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     }
-    const pen = opt.cell ? 1.9 : 1;
+    const pen = opt.cell ? Math.max(1.9, 430 / (cv.clientWidth || W)) : 1; // ô nhỏ thì nét vẫn đủ đậm
     for (const [lay, col] of [['s', '#2A2620'], ['t', '#D0342C']]) for (const st of layer(lay)) stroke(st, col, pen);
     if (p.cur) stroke(p.cur, mode === 'T' ? '#D0342C' : '#2A2620', pen);
   }
@@ -274,16 +278,16 @@ function Pad(el, key, h, opt={}){
   const pt = e => { const r = cv.getBoundingClientRect(); const s = W / r.width; const pr = e.pointerType === 'pen' ? Math.round((e.pressure || .5) * 100) : 50; return [Math.round((e.clientX - r.left) * s), Math.round((e.clientY - r.top) * s), pr]; };
   const myLayer = () => mode === 'T' ? 't' : 's';
   const myKey = () => (mode === 'T' ? 'mark:' : 'work:') + key;
-  function commit(ink){ const k = myKey(); put(k, { ...(get(k) || {}), ink, at: Date.now() }); }
+  function commit(ink, quiet){ const k = myKey(); if (!quiet) remember([[k, layer(myLayer())]]); put(k, { ...(get(k) || {}), ink, at: Date.now() }); }
   function erase(x, y){
-    const ink = layer(myLayer()); const keep = ink.filter(st => { for (let i = 0; i < st.p.length; i += 3) if (Math.hypot(st.p[i]-x, st.p[i+1]-y) < (opt.cell ? 40 : 18)) return false; return true; });
+    const ink = layer(myLayer()); const keep = ink.filter(st => { for (let i = 0; i < st.p.length; i += 3) if (Math.hypot(st.p[i]-x, st.p[i+1]-y) < (opt.cell ? Math.max(40, 10000 / (cv.clientWidth || W)) : 18)) return false; return true; });
     if (keep.length !== ink.length) { commit(keep); draw(); }
   }
   cv.addEventListener('pointerdown', e => {
     if (e.button > 0 && e.pointerType === 'mouse') return;
-    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); setActive(el.closest('[data-item]'));
     const [x, y, pr] = pt(e);
-    if (p.tool === 'eraser' || e.button === 5) { p.erasing = true; erase(x, y); return; }
+    if (tool === 'eraser' || e.button === 5) { p.erasing = true; erase(x, y); return; }
     p.cur = { w: mode === 'T' ? 3 : 3.5, p: [x, y, pr] };
   });
   cv.addEventListener('pointermove', e => {
@@ -294,15 +298,12 @@ function Pad(el, key, h, opt={}){
     draw();
   });
   const up = () => {
-    if (p.erasing) { p.erasing = false; return; }
+    if (p.erasing) { p.erasing = false; afterInk(); return; }
     if (!p.cur) return;
     const st = p.cur; p.cur = null; commit([...layer(myLayer()), st]); draw(); afterInk(key);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
-  p.lastAt = () => (get(myKey()) || {}).at || 0;
-  p.hasInk = () => layer(myLayer()).length > 0;
-  p.undo = () => { const ink = layer(myLayer()); if (ink.length) { commit(ink.slice(0, -1)); draw(); } };
-  p.clear = () => { if (layer(myLayer()).length) { commit([]); draw(); } };
+  p.clear = () => { const old = layer(myLayer()); if (!old.length) return null; commit([], true); draw(); return [myKey(), old]; };
   p.draw = draw;
   new ResizeObserver(size).observe(el);
   pads[key] = p;
@@ -311,11 +312,20 @@ function Pad(el, key, h, opt={}){
 if (document.fonts) document.fonts.ready.then(() => { fontsReady = true; Object.values(pads).forEach(p => p.draw()); });
 // Một nhóm công cụ có thể điều khiển nhiều ô (5 ô của một từ)
 const padsOf = key => Object.keys(pads).filter(k => k === key || k.startsWith(key + '-c')).map(k => pads[k]);
-function padTools(key){
-  return `<div class="tools" data-tools="${key}">
-    <button class="btn sel" data-act="pen">✏️ Bút</button><button class="btn" data-act="eraser">🧽 Tẩy</button>
-    <button class="btn" data-act="undo">↶</button><button class="btn" data-act="clear">Xoá</button>
-    <span class="sp"></span><span class="cnt" data-who></span></div>`;
+function remember(step){ hist.push(step); if (hist.length > 200) hist.shift(); barState(); }
+function undo(){
+  const step = hist.pop(); if (!step) return;
+  for (const [k, ink] of step) { put(k, { ...(get(k) || {}), ink, at: Date.now() }); const p = pads[k.slice(5)]; p && p.draw(); }
+  barState(); afterInk();
+}
+function setActive(el){ if (active === el) return; active && active.classList.remove('act'); active = el; el && el.classList.add('act'); resetClear(); barState(); }
+const bar = a => document.querySelector(`#penbar [data-act=${a}]`);
+let clearT = null;
+function resetClear(){ clearTimeout(clearT); const b = bar('clear'); b.textContent = 'Xoá'; delete b.dataset.confirm; }
+function barState(){
+  for (const t of ['pen', 'eraser']) bar(t).setAttribute('aria-pressed', tool === t);
+  bar('undo').disabled = !hist.length; bar('clear').disabled = !active;
+  bar('pen').querySelector('span').textContent = isTeacher() ? 'Bút đỏ' : 'Bút';
 }
 
 /* ---------- Trạng thái ---------- */
@@ -330,18 +340,18 @@ const isTeacher = () => mode === 'T';
 const submitted = d => get('submit:' + d);
 const fmtTime = t => new Date(t).toLocaleString('vi-VN', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'});
 
-function progress(day){
-  let total = 0, done = 0;
-  for (const p of day.parts) {
-    if (p.type === 'compose') { total++; if (((get('work:' + day.id + '-' + p.id) || {}).ink || []).length) done++; continue; }
-    p.items.forEach((it, i) => {
-      total++; const k = day.id + '-' + p.id + '-' + i;
-      if (p.type === 'words') { for (let c = 0; c < (p.cells || 5); c++) if (((get('work:' + k + '-c' + c) || {}).ink || []).length) { done++; break; } return; }
-      const w = get('work:' + k) || {}; if ((w.ink && w.ink.length) || w.choice) done++;
-    });
-  }
-  return [done, total];
+function partProg(day, p){
+  const inked = k => ((get('work:' + k) || {}).ink || []).length > 0, id = day.id + '-' + p.id;
+  if (p.type === 'compose') return [inked(id) ? 1 : 0, 1];
+  let done = 0;
+  p.items.forEach((it, i) => {
+    const k = id + '-' + i;
+    if (p.type === 'words') { for (let c = 0; c < (p.cells || 5); c++) if (inked(k + '-c' + c)) { done++; break; } return; }
+    if (inked(k) || (get('work:' + k) || {}).choice) done++;
+  });
+  return [done, p.items.length];
 }
+function progress(day){ return day.parts.reduce((t, p) => { const [a, b] = partProg(day, p); return [t[0] + a, t[1] + b]; }, [0, 0]); }
 
 /* ---------- Thanh chọn buổi ---------- */
 function renderStrip(){
@@ -369,38 +379,38 @@ function wordItem(day, part, it, i){
   const key = `${day.id}-${part.id}-${i}`;
   const n = part.cells || 5, wide = !!part.wide, ghost = part.ghost !== false;
   const h = wide ? (n === 1 ? 200 : 300) : 750;
-  return `<div class="w" data-item="${key}">
+  const small = !wide && n <= 2; // từ ngắn: hai từ một hàng, nút chỉ còn hình
+  return `<div class="w ${small ? '' : 'side'}" data-item="${key}" data-name="${esc(it.vi)}">
     <div class="whead">
       ${it.emo ? `<span class="emo" aria-hidden="true">${esc(it.emo)}</span>` : `<span class="n">${i+1}</span>`}
-      <span><span class="wvi">${esc(it.vi)}</span>${it.pr ? ` <span class="wpr ko">${esc(it.pr)}</span>` : ''}</span>
+      <span class="wnm"><span class="wvi">${esc(it.vi)}</span>${it.pr ? ` <span class="wpr ko">${esc(it.pr)}</span>` : ''} <span class="cnt" data-heard>${heardTxt(key)}</span></span>
       <span class="sp"></span>
-      <button class="play" aria-label="Nghe ${esc(it.vi)}" data-word="${esc(it.ko)}" data-count="${key}">${PLAY}</button>
-      <button class="btn" data-word="${esc(it.ko)}" data-slow="1" data-count="${key}">🐢 Chậm</button>
-      <button class="btn mic" data-rec="${key}">🎤 Nói theo</button>
+      <button class="play sm" aria-label="Nghe ${esc(it.vi)}" data-word="${esc(it.ko)}" data-count="${key}">${PLAY}</button>
+      <button class="btn" title="Nghe chậm" aria-label="Nghe chậm ${esc(it.vi)}" data-word="${esc(it.ko)}" data-slow="1" data-count="${key}">🐢${small ? '' : ' Chậm'}</button>
+      <button class="btn mic" title="Nói theo" aria-label="Nói theo ${esc(it.vi)}" data-rec="${key}">🎤${small ? '' : ' Nói theo'}</button>
       <button class="btn" data-myrec="${key}" ${recs[key] ? '' : 'hidden'}>▶ Giọng em</button>
       ${ghost ? '' : `<button class="btn" data-reveal="${key}">👀 Xem chữ</button>`}
     </div>
-    ${ghost ? '' : `<div class="reveal" data-rbox="${key}" ${isTeacher() ? '' : 'hidden'}><span class="wko ko">${esc(it.ko)}</span></div>`}
-    <div class="cells ${wide ? 'wide' : n < 5 ? 'few' : ''}" style="--nc:${n}">${Array.from({length: n}, (_, c) => `<div class="cell" data-cell="${key}-c${c}" data-h="${h}" ${c === 0 && ghost ? `data-ghost="${esc(it.ko)}"` : ''}></div>`).join('')}</div>
-    ${padTools(key)}
-    <div class="cnt" data-heard>${heardTxt(key)}</div>
-    <div data-tb>${teacherBox(key)}</div>
+    <div class="wr">
+      <div class="cells ${wide ? 'wide' : small ? 'two' : ''}" style="--nc:${n}">${Array.from({length: n}, (_, c) => `<div class="cell" data-cell="${key}-c${c}" data-h="${h}" ${c === 0 && ghost ? `data-ghost="${esc(it.ko)}"` : ''}></div>`).join('')}</div>
+      ${ghost ? '' : `<div class="reveal" data-rbox="${key}" ${isTeacher() ? '' : 'hidden'}><span class="wko ko">${esc(it.ko)}</span></div>`}
+      <div data-tb>${teacherBox(key)}</div>
+    </div>
   </div>`;
 }
 function transItem(day, part, it, i){
   const key = `${day.id}-${part.id}-${i}`;
-  return `<div class="w" data-item="${key}">
-    <div class="whead"><span class="n">${i+1}</span><span class="wvi">${esc(it.vi)}</span><span class="sp"></span>
+  return `<div class="w side" data-item="${key}" data-name="câu ${i+1}">
+    <div class="whead"><span class="n">${i+1}</span><span class="wnm"><span class="wvi">${esc(it.vi)}</span> <span class="cnt" data-heard>${heardTxt(key)}</span></span><span class="sp"></span>
       <button class="btn" data-reveal="${key}">👀 Đáp án</button></div>
-    <div class="pad" data-pad="${key}" data-h="170" data-rows="1"></div>${padTools(key)}
+    <div class="wr"><div class="pad" data-pad="${key}" data-h="170" data-rows="1"></div>
     <div class="reveal" data-rbox="${key}" ${isTeacher() ? '' : 'hidden'}>
       <span class="wko ko">${esc(it.ko)}</span><span class="sp"></span>
       <button class="play sm" aria-label="Nghe" data-word="${esc(it.ko)}" data-count="${key}">${PLAY}</button>
       <button class="btn mic" data-rec="${key}">🎤 Nói theo</button>
       <button class="btn" data-myrec="${key}" ${recs[key] ? '' : 'hidden'}>▶ Giọng em</button>
     </div>
-    <div class="cnt" data-heard>${heardTxt(key)}</div>
-    <div data-tb>${teacherBox(key)}</div>
+    <div data-tb>${teacherBox(key)}</div></div>
   </div>`;
 }
 function heardTxt(key){
@@ -412,15 +422,15 @@ function heardTxt(key){
 function inkItem(day, part, it, i){
   const key = `${day.id}-${part.id}-${i}`;
   const h = part.tall ? 330 : (part.cols === 2 ? 420 : 190), rows = part.tall ? 2 : 1;
-  return `<div class="w" data-item="${key}">
-    <div class="row"><span class="n">${i+1}</span>
-      <button class="play" aria-label="Nghe câu ${i+1}" data-say="${day.id}|${part.id}|${i}" data-count="${key}">${PLAY}</button>
+  return `<div class="w side" data-item="${key}" data-name="câu ${i+1}">
+    <div class="whead"><span class="n">${i+1}</span>
+      ${it.show ? `<span class="wnm wvi ko">${esc(it.show)}</span><span class="sp"></span>` : ''}
+      <button class="play sm" aria-label="Nghe câu ${i+1}" data-say="${day.id}|${part.id}|${i}" data-count="${key}">${PLAY}</button>
       <button class="btn" data-say="${day.id}|${part.id}|${i}|slow" data-count="${key}">🐢 Chậm</button>
       <span class="cnt" data-heard>${heardTxt(key)}</span></div>
-    ${it.show ? `<div class="kotxt ko" style="margin-top:6px">${esc(it.show)}</div>` : ''}
-    <div class="pad" data-pad="${key}" data-h="${h}" data-rows="${rows}"></div>
-    ${padTools(key)}
-    <div data-ans>${ansBox(it.ans)}</div><div data-tb>${teacherBox(key)}</div>
+    <div class="wr"><div class="pad" data-pad="${key}" data-h="${h}" data-rows="${rows}"></div>
+    
+    <div data-ans>${ansBox(it.ans)}</div><div data-tb>${teacherBox(key)}</div></div>
   </div>`;
 }
 function choiceItem(day, part, it, i){
@@ -445,41 +455,44 @@ function renderHw(){
 // "24/12" -> "24 tháng 12 (T5)". Năm lấy năm gần nhất không ở tương lai xa.
 function niceDate(s){ const [d, m] = String(s || '').split('/').map(Number); if (!d || !m) return esc(s); const now = new Date(); let t = new Date(now.getFullYear(), m - 1, d); if (t - now > 6e9) t = new Date(now.getFullYear() - 1, m - 1, d); return `${d} tháng ${m} (${['CN','T2','T3','T4','T5','T6','T7'][t.getDay()]})`; }
 function progHtml(day){ const [a, b] = progress(day), sub = submitted(day.id); return `<span><b>${a}/${b}</b> câu</span><span class="${sub ? 'dok' : ''}">${sub ? (get('graded:' + day.id) ? '✓ Đã chữa' : '✓ Đã nộp') : a ? 'Đang làm' : 'Chưa làm'}</span>`; }
+function ppHtml(day, p){ const [a, b] = partProg(day, p); return `<i data-pp="${day.id}|${p.id}" class="${a === b ? 'full' : ''}">${a}/${b}</i>`; }
 function dayHtml(day){
   const open = isOpen('hw:' + day.id);
   const sub = submitted(day.id);
   const head = `<button class="dayhead" data-toggle="hw:${day.id}" aria-expanded="${open}"><span class="lpill">${esc(day.label)}</span><span class="ln"><strong>${esc(day.title)}</strong><em><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>${niceDate(day.date)}</em></span><span class="dprog" data-prog="${day.id}">${progHtml(day)}</span><svg class="pm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>`;
   if (!open) return `<section class="card dayc closed" id="day-${day.id}">${head}</section>`;
-  const jump = `<div class="jump">${day.parts.map((p, pi) => `<button class="jchip" data-jump="${day.id}-${p.id}"><b>${pi+1}</b> ${esc(p.title)}</button>`).join('')}</div>`;
-  let html = `<div class="dayw" id="day-${day.id}"><section class="card dayc stick">${head}${jump}</section>
-  <section class="card">
-    <div class="hint" style="margin-top:0"><span>🎧 Nghe</span><span>✏️ Viết</span><span>🎤 Nói theo</span></div>
+  const toc = `<nav class="toc" aria-label="Mục lục ${esc(day.label)}"><button class="tocb" data-toc aria-expanded="false"><b></b><span></span><i></i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+    <div class="tocl">${day.parts.map((p, pi) => `<button data-jump="${day.id}-${p.id}"><b>${pi+1}</b><span>${esc(p.title)}</span>${ppHtml(day, p)}</button>`).join('')}</div></nav>`;
+  let html = `<div class="dayw" id="day-${day.id}"><section class="card dayc">${head}</section><div class="dgrid">${toc}<div class="dmain">
+  <section class="card dtop">
+    <div class="hint" style="margin-top:0"><span>▶ Nghe</span><span>🐢 Nghe chậm</span><span>🎤 Nói theo</span></div>
     ${isTeacher() ? `<div class="banner ${sub ? 'ok' : 'wait'}">${sub ? '📬 Em đã nộp lúc ' + fmtTime(sub.at) : 'Em chưa nộp bài.'}</div>${reviewList(day)}` : (sub ? `<div class="banner ok">✓ Đã nộp. Chị sẽ chữa bài.</div>` : '')}
   </section>`;
   day.parts.forEach((part, pi) => {
-    html += `<section class="card" id="${day.id}-${part.id}"><h2><span class="n">${pi+1}</span>${esc(part.title)}</h2>${part.note ? `<p class="cnt">${esc(part.note)}</p>` : ''}`;
+    html += `<section class="card dpart" id="${day.id}-${part.id}"><h2><span class="n">${pi+1}</span>${esc(part.title)}</h2>${part.note ? `<p class="cnt">${esc(part.note)}</p>` : ''}`;
     if (part.rule) html += `<div class="rule2">${part.rule.map(r => `<div><b class="ko">${esc(r[0])}</b><span>${esc(r[1])}</span>${r[2] ? `<div class="ko cnt">${esc(r[2])}</div>` : ''}</div>`).join('')}</div>`;
     if (part.type === 'words' || part.type === 'translate') {
       const fn = part.type === 'words' ? wordItem : transItem;
+      const cls = 'words' + (part.type === 'words' && !part.wide && (part.cells || 5) <= 2 ? ' two' : '');
       let g = null, inner = '';
       part.items.forEach((it, i) => {
-        if (it.g && it.g !== g) { if (g !== null) inner += '</div>'; g = it.g; inner += `<div class="grp ko">${esc(g)}</div><div class="words">`; }
+        if (it.g && it.g !== g) { if (g !== null) inner += '</div>'; g = it.g; inner += `<div class="grp ko">${esc(g)}</div><div class="${cls}">`; }
         inner += fn(day, part, it, i);
       });
-      html += g !== null ? inner + '</div>' : `<div class="words">${inner}</div>`;
+      html += g !== null ? inner + '</div>' : `<div class="${cls}">${inner}</div>`;
     }
     if (part.type === 'inkList') html += `<div class="grid">${part.items.map((it, i) => inkItem(day, part, it, i)).join('')}</div>`;
     if (part.type === 'choice') html += `<div class="grid">${part.items.map((it, i) => choiceItem(day, part, it, i)).join('')}</div>`;
     if (part.type === 'compose') {
       const key = `${day.id}-${part.id}`;
-      html += `<div data-item="${key}"><div class="pad" data-pad="${key}" data-h="620" data-rows="6"></div>${padTools(key)}<div data-ans>${ansBox(part.ans)}</div><div data-tb>${teacherBox(key)}</div></div>`;
+      html += `<div data-item="${key}" data-name="cả bài"><div class="pad" data-pad="${key}" data-h="620" data-rows="6"></div><div data-ans>${ansBox(part.ans)}</div><div data-tb>${teacherBox(key)}</div></div>`;
     }
     html += '</section>';
   });
   html += `<div class="foot"><span class="status" style="margin:0" data-save2></span>
     ${isTeacher()
       ? `<span class="row">${sub ? `<button class="btn" data-reopen="${day.id}">Cho em sửa lại</button>` : ''}<button class="btn tprimary" style="min-height:48px;padding:0 20px" data-graded="${day.id}">${get('graded:' + day.id) ? '✓ Đã chữa xong' : 'Chữa xong'}</button></span>`
-      : `<button class="btn primary" data-submit="${day.id}" ${sub ? 'disabled' : ''}>${sub ? '✓ Đã nộp' : '📤 Nộp bài ' + esc(day.label)}</button>`}</div></div>`;
+      : `<button class="btn primary" data-submit="${day.id}" ${sub ? 'disabled' : ''}>${sub ? '✓ Đã nộp' : '📤 Nộp bài ' + esc(day.label)}</button>`}</div></div></div></div>`;
   return html;
 }
 function reviewList(day){
@@ -506,12 +519,12 @@ function renderListen(){
 function lineItem(t, ln, i){
   const key = `L${t.id}-${i}`; const w = get('work:' + key) || {};
   const open = w.open || isTeacher();
-  return `<div class="line" data-item="${key}">
+  return `<div class="line" data-item="${key}" data-name="câu ${i+1}">
     <div class="row"><span class="n">${i+1}</span><button class="play" aria-label="Nghe câu ${i+1}" data-file="${ln.a}" data-count="${key}">${PLAY}</button>
       <span class="cnt" data-heard>${heardTxt(key)}</span><span class="sp"></span>
       <button class="btn" data-open="${key}">${open ? '🙈 Che' : '👀 Xem chữ'}</button></div>
     ${open ? `<div style="margin-top:6px"><div class="kotxt ko">${esc(ln.ko)}</div>${ln.vi ? `<div class="vi">${esc(ln.vi)}</div>` : ''}</div>` : ''}
-    <div class="pad" data-pad="${key}" data-h="190" data-rows="1"></div>${padTools(key)}
+    <div class="pad" data-pad="${key}" data-h="190" data-rows="1"></div>
     <div data-tb>${teacherBox(key)}</div>
   </div>`;
 }
@@ -557,12 +570,12 @@ async function toggleRec(btn){
   stopAll();
   const mr = new MediaRecorder(stream); const chunks = [];
   recCur = { key, mr };
-  btn.classList.add('on'); btn.textContent = '⏺ Đang ghi… bấm dừng';
+  const label = btn.textContent; btn.classList.add('on'); btn.textContent = label.includes('Nói') ? '⏺ Đang ghi… bấm dừng' : '⏺ Dừng';
   const auto = setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, 5000);
   mr.ondataavailable = e => chunks.push(e.data);
   mr.onstop = () => {
     clearTimeout(auto); stream.getTracks().forEach(t => t.stop()); recCur = null;
-    btn.classList.remove('on'); btn.textContent = '🎤 Nói theo';
+    btn.classList.remove('on'); btn.textContent = label;
     if (recs[key]) URL.revokeObjectURL(recs[key]);
     recs[key] = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType }));
     const item = btn.closest('[data-item]'); const my = item && item.querySelector('[data-myrec]');
@@ -577,14 +590,23 @@ async function toggleRec(btn){
 function mountPads(root){
   root.querySelectorAll('[data-pad]').forEach(el => Pad(el, el.dataset.pad, +el.dataset.h, { rows: +(el.dataset.rows || 1) }));
   root.querySelectorAll('[data-cell]').forEach(el => Pad(el, el.dataset.cell, +(el.dataset.h || 750), { cell: true, ghost: el.dataset.ghost }));
-  root.querySelectorAll('[data-tools]').forEach(t => { const el = t.querySelector('[data-who]'); if (el) el.textContent = isTeacher() ? 'Bút đỏ' : ''; });
 }
 function refreshItem(key){
   const el = document.querySelector(`[data-item="${CSS.escape(key)}"] [data-heard]`);
   if (el) el.textContent = heardTxt(key);
 }
 let stripT = null;
-function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab !== 'hw') return; document.querySelectorAll('[data-prog]').forEach(el => { const day = DAYS.find(d => d.id === el.dataset.prog); if (!day) return; el.innerHTML = progHtml(day); }); }, 400); }
+function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab !== 'hw') return; document.querySelectorAll('[data-prog]').forEach(el => { const day = DAYS.find(d => d.id === el.dataset.prog); if (!day) return; el.innerHTML = progHtml(day); });
+  document.querySelectorAll('[data-pp]').forEach(el => { const [d, p] = el.dataset.pp.split('|'), day = DAYS.find(x => x.id === d); el.outerHTML = ppHtml(day, day.parts.find(x => x.id === p)); }); spy(true); }, 400); }
+// Mục đang xem: tô cam trong mục lục
+function spy(force){
+  document.querySelectorAll('.dgrid').forEach(g => {
+    let cur = null; const line = innerHeight * .35;
+    for (const s of g.querySelectorAll('.dpart')) { if (!cur || s.getBoundingClientRect().top <= line) cur = s; else break; }
+    if (!cur || (g.dataset.cur === cur.id && force !== true)) return; g.dataset.cur = cur.id;
+    g.querySelectorAll('.tocl button').forEach(b => { const on = b.dataset.jump === cur.id; on ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); if (on) [0, 1, 2].forEach(i => g.querySelector('.tocb').children[i].textContent = b.children[i].textContent); });
+  });
+}
 function onRemote(keys){
   if (tab === 'le' || tab === 'wb') return;
   const active = document.activeElement;
@@ -601,7 +623,8 @@ document.addEventListener('click', e => {
   if (b.dataset.day) { setOpen('hw:' + b.dataset.day, true); render(); const el = document.getElementById('day-' + b.dataset.day); el && el.scrollIntoView({behavior: 'smooth'}); return; }
   if (b.dataset.voc) { setOpen('vo:' + b.dataset.voc, true); render(); const el = document.getElementById('voc-' + b.dataset.voc); el && el.scrollIntoView({behavior: 'smooth'}); return; }
   if (b.dataset.toggle) { const k = b.dataset.toggle; const cur = b.getAttribute('aria-expanded') === 'true'; setOpen(k, !cur); render(); const id = (k.startsWith('hw:') ? 'day-' : 'voc-') + k.slice(3); const n = document.getElementById(id); n && n.getBoundingClientRect().top < 0 && n.scrollIntoView({block: 'start'}); return; }
-  if (b.dataset.jump) { const n = document.getElementById(b.dataset.jump); n && n.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  if ('toc' in b.dataset) { b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true'); return; }
+  if (b.dataset.jump) { const tb = b.closest('.toc') && b.closest('.toc').querySelector('.tocb'); tb && tb.setAttribute('aria-expanded', 'false'); const n = document.getElementById(b.dataset.jump); n && n.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
   if (b.dataset.mode) { toggleMode(); return; }
   if (b.id === 'toTop') { scrollTo({top: 0, behavior: 'smooth'}); return; }
   if (b.dataset.reveal) { const box = document.querySelector(`[data-rbox="${CSS.escape(b.dataset.reveal)}"]`); if (box) box.hidden = !box.hidden; return; }
@@ -623,11 +646,13 @@ document.addEventListener('click', e => {
   }
   if (b.dataset.open) { const k = b.dataset.open; const w = get('work:' + k) || {}; if (!isTeacher()) put('work:' + k, { ...w, open: !w.open }); else S.data['work:' + k] = { ...w, open: !w.open }; render(); return; }
   if (b.dataset.act) {
-    const t = b.closest('[data-tools]'); const ps = padsOf(t.dataset.tools); if (!ps.length) return;
     const a = b.dataset.act;
-    if (a === 'pen' || a === 'eraser') { ps.forEach(p => p.tool = a); t.querySelectorAll('[data-act=pen],[data-act=eraser]').forEach(x => x.classList.toggle('sel', x === b)); }
-    if (a === 'undo') { const p = ps.filter(p => p.hasInk()).sort((x, y) => y.lastAt() - x.lastAt())[0]; p && p.undo(); afterInk(); }
-    if (a === 'clear') { if (b.dataset.confirm) { ps.forEach(p => p.clear()); b.textContent = 'Xoá'; delete b.dataset.confirm; afterInk(); } else { b.dataset.confirm = 1; b.textContent = 'Xoá hết?'; setTimeout(() => { b.textContent = 'Xoá'; delete b.dataset.confirm; }, 3000); } }
+    if (a === 'pen' || a === 'eraser') { tool = a; barState(); }
+    if (a === 'undo') undo();
+    if (a === 'clear' && active) {
+      if (!b.dataset.confirm) { b.dataset.confirm = 1; b.textContent = `Xoá ${active.dataset.name || 'câu này'}?`; clearT = setTimeout(resetClear, 3000); return; }
+      const step = padsOf(active.dataset.item).map(p => p.clear()).filter(Boolean); if (step.length) remember(step); resetClear(); afterInk();
+    }
     return;
   }
   if (b.dataset.v) { const box = b.closest('[data-mark]'); const k = 'mark:' + box.dataset.mark; const m = get(k) || {}; const v = m.v === b.dataset.v ? null : b.dataset.v; put(k, { ...m, v }); box.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('sel', x.dataset.v === v)); return; }
@@ -646,9 +671,12 @@ document.addEventListener('input', e => {
 function render(){
   $('#tabLe').setAttribute('aria-pressed', tab === 'le'); $('#tabHw').setAttribute('aria-pressed', tab === 'hw'); $('#tabWb').setAttribute('aria-pressed', tab === 'wb'); $('#tabLi').setAttribute('aria-pressed', tab === 'li'); $('#tabVo').setAttribute('aria-pressed', tab === 'vo');
   for (const k in pads) delete pads[k];
+  const keep = active && active.dataset.item; setActive(null);
   renderStrip();
   const lx = tab === 'le' || tab === 'wb'; $('#strip').hidden = lx;
   if (lx) Lecture.render($('#main'), tab); else if (tab === 'hw') renderHw(); else if (tab === 'li') renderListen(); else renderVocab();
+  if (keep) setActive(document.querySelector(`#main [data-item="${CSS.escape(keep)}"]`));
+  $('#penbar').hidden = lx || !Object.keys(pads).length; document.body.classList.toggle('pen', !$('#penbar').hidden); barState(); spy(true);
 }
 function route(){ const h = location.hash.slice(1); tab = h === 'bai-giang' ? 'le' : h === 'sach-bai-tap' ? 'wb' : h === 'luyen-nghe' ? 'li' : h === 'tu-vung' ? 'vo' : 'hw'; }
 const go = (t, h) => { tab = t; history.replaceState(null, '', '#' + h); render(); scrollTo(0, 0); };
@@ -658,6 +686,7 @@ $('#tabHw').onclick = () => go('hw', 'bai-tap');
 $('#tabLi').onclick = () => go('li', 'luyen-nghe');
 $('#tabVo').onclick = () => go('vo', 'tu-vung');
 const toggleMode = () => {
+  hist.length = 0;
   if (mode === 'T') { mode = 'S'; render(); return; }
   let ok = false; try { ok = sessionStorage.getItem('bong-t') === '1'; } catch (e) {}
   if (ok || !CFG.teacherPin) { mode = 'T'; render(); return; }
@@ -671,6 +700,7 @@ window.addEventListener('hashchange', () => { const before = tab; route(); if (b
 function setHH(){ const h = $('header'); const v = getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0; document.documentElement.style.setProperty('--hh', v + 'px'); }
 addEventListener('resize', setHH); setHH();
 addEventListener('scroll', () => $('#toTop').classList.toggle('show', scrollY > 500), { passive: true });
+addEventListener('scroll', spy, { passive: true });
 route(); render();
 if (S.remote) { pull().then(() => { if (tab !== 'le' && tab !== 'wb') render(); }); setInterval(() => { if (!document.hidden) pull(); }, 15000); }
 }
