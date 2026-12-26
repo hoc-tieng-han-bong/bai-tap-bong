@@ -207,7 +207,9 @@ function render(main, which){
 function gate(){
   host.innerHTML = `<div class="lx lgate" data-lroot><h1>Nhập mã để vào học</h1>
     <form class="lcode"><input type="password" autocomplete="current-password" aria-label="Mã vào" placeholder="Mã" required><button class="btn lnew">Vào</button></form>
+    <label class="lshow"><input type="checkbox"> Hiện mã đang gõ</label>
     <p data-lerr role="alert">Chỉ cần nhập một lần trên máy này.</p></div>`;
+  host.querySelector('.lshow input').onchange = e => { host.querySelector('.lcode input').type = e.target.checked ? 'text' : 'password'; };
   host.querySelector('form').onsubmit = async e => {
     e.preventDefault(); const err = host.querySelector('[data-lerr]'), b = host.querySelector('form button'); b.disabled = true; err.textContent = 'Đang vào…';
     try { await login(e.target.querySelector('input').value.trim()); await pull().catch(() => {}); render(); }
