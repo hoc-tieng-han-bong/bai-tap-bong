@@ -350,7 +350,7 @@ function gsync(){
 }
 async function big(p){
   if (p < L[0][1] || p >= WB.answersFrom) return; const g = G; g.big = p; if (lesOf(p) !== g.les) gles(lesOf(p)); gsync();
-  const d = host.querySelector('.gdg'); d.querySelector('b').textContent = 'Trang ' + p; d.open || d.showModal(); const m = d.querySelector('.gdm');
+  const d = host.querySelector('.gdg'); d.querySelector('b').textContent = 'Trang ' + p; if (!d.open) { d.showModal(); d.onclose = () => unstep('b'); step1('b'); } const m = d.querySelector('.gdm');
   const c = await pageCanvas(p, 1300); if (G === g && g.big === p) { m.replaceChildren(c); m.scrollTop = 0; }
 }
 /* Đáp án: cắt đúng phần của bài đó, không lộ đáp án bài khác */
@@ -382,8 +382,8 @@ document.addEventListener('click', async e => {
       try { put('ak:' + id, on ? { img: await answerImgs(g.les) } : { img: [] }); put('asg:' + id, { ...R['asg:' + id], ans: on }); } catch (x) {} render(); break;
     }
     case 'work': openWork(id); break;
-    case 'give': openGive(); break;
-    case 'give-x': G = null; render(); break;
+    case 'give': openGive(); if (G) step1('g'); break;
+    case 'give-x': G = null; render(); unstep('g'); break;
     case 'gles': gles(+id); break;
     case 'tick': G.sel.has(+id) ? G.sel.delete(+id) : G.sel.add(+id); gsync(); break;
     case 'big': big(+id); break;
@@ -391,7 +391,7 @@ document.addEventListener('click', async e => {
     case 'big-n': big(G.big + 1); break;
     case 'big-ok': G.sel.has(G.big) ? G.sel.delete(G.big) : G.sel.add(G.big); gsync(); break;
     case 'big-x': host.querySelector('.gdg').close(); break;
-    case 'give-ok': if (!G.n) { host.querySelector('.gnum').focus(); break; } assign(G.n, [...G.sel]); G = null; render(); break;
+    case 'give-ok': if (!G.n) { host.querySelector('.gnum').focus(); break; } assign(G.n, [...G.sel]); G = null; render(); unstep('g'); break;
     case 'out':
       await flush(); if (dirty.size) { status(); return; }
       setAuth(null); for (const k in R) delete R[k]; for (const k in docs) delete docs[k]; try { localStorage.removeItem(CUR); } catch (x) {}
@@ -407,11 +407,22 @@ document.addEventListener('change', async e => {
 /* ---------- Bộ xem sách ----------
    teach: chị dạy, cuộn qua cả cuốn · view: Bong xem các trang của buổi · hw: Bong làm bài · mark: chị chữa. */
 let V = null;
+/* Nút trở lại của trình duyệt: mở sách (v), giao bài (g), xem to một trang (b) đều là một bước, bấm trở lại thì đóng đúng cái đang mở */
+const step1 = k => { const s = history.state || {}; if (!s[k]) history.pushState({ ...s, [k]: 1 }, '', location.hash || '#trang-dau'); };
+const unstep = k => { if ((history.state || {})[k]) history.back(); };
+addEventListener('popstate', e => {
+  const s = e.state || {}, d = host && host.querySelector('.gdg');
+  if (d && d.open && !s.b) d.close();
+  if (V && !s.v) closeView(true);
+  if (G && !s.g) { G = null; render(); }
+  if (s.v && !V || s.g && !G || s.b && !(d && d.open)) history.back(); // bước cũ của màn đã đóng thì bỏ qua
+}, true);
+if ((history.state || {}).v || (history.state || {}).g) history.back(); // tải lại trang khi đang mở sách
 const lec = () => R['lec:' + V.id];
 const btn = (k, t, x = '') => `<button class="lb" data-v2="${k}" ${x}>${t}</button>`;
 const tool = (k, t, x = '') => `<button class="lb" data-tool="${k}" ${x}>${t}</button>`;
 function shell(mode, id, label, top, bot){
-  closeView();
+  closeView(true); step1('v');
   const el = document.createElement('div'); el.className = 'lv lv-' + mode; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label);
   el.innerHTML = `<div class="lvtop">${top}<button class="lvx" data-v2="close" aria-label="Đóng">✕</button></div><div class="lvbody"><aside class="lvside2"></aside><div class="lvstage" tabindex="0"><div class="lvlist"></div><div class="lvmsg" hidden></div></div><aside class="lvans" hidden></aside></div><div class="lvbot">${bot}</div>`;
   document.body.appendChild(el); document.documentElement.style.overflow = 'hidden';
@@ -470,10 +481,10 @@ async function sync(){
     if (!me.cur) me.items.forEach(it => { if (keysOf(it.p).some(k => ch.includes(k))) inkAll(it); });
   } catch (e) {}
 }
-function closeView(){
+function closeView(popped){
   if (!V) return; const me = V, l0 = R['lec:' + me.id]; savePos(); V = null; clearInterval(me.timer); me.ro.disconnect(); me.io && me.io.disconnect(); me.items.forEach(it => it.task && it.task.cancel());
   if (me.teach && l0 && !l0.pages.length && !l0.title) put('lec:' + me.id, { ...l0, del: true }); // mở ra rồi đóng, chưa dạy gì
-  me.el.remove(); document.documentElement.style.overflow = ''; flush(); render(); me.prevFocus && me.prevFocus.isConnected && me.prevFocus.focus();
+  me.el.remove(); document.documentElement.style.overflow = ''; flush(); render(); me.prevFocus && me.prevFocus.isConnected && me.prevFocus.focus(); if (!popped) unstep('v');
 }
 function say(t){ V.msg.textContent = t; V.msg.hidden = !t; V.list.hidden = !!t; }
 const inLec = () => lec().pages.some(x => x.b === V.book && x.p === V.page);

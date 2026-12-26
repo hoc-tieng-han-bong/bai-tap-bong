@@ -128,13 +128,13 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=c19"></script>
-<script src="content.js?v=c19"></script>
-<link rel="stylesheet" href="lecture.css?v=c19">
-<script src="lecture.js?v=c19"></script>
-<link rel="stylesheet" href="home.css?v=c19">
-<script src="lich.js?v=c19"></script>
-<script src="home.js?v=c19"></script>
+<script src="config.js?v=c20"></script>
+<script src="content.js?v=c20"></script>
+<link rel="stylesheet" href="lecture.css?v=c20">
+<script src="lecture.js?v=c20"></script>
+<link rel="stylesheet" href="home.css?v=c20">
+<script src="lich.js?v=c20"></script>
+<script src="home.js?v=c20"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -639,7 +639,7 @@ document.addEventListener('click', e => {
   if (b.dataset.voc) { setOpen('vo:' + b.dataset.voc, true); render(); const el = document.getElementById('voc-' + b.dataset.voc); el && el.scrollIntoView({behavior: 'smooth'}); return; }
   if (b.dataset.toggle && b.dataset.toggle.startsWith('hw:')) { // mở một buổi như một trang riêng, nút Back của máy cũng quay lại được
     const id = b.dataset.toggle.slice(3);
-    if (isOpen('hw:' + id)) { if (history.state && history.state.d === id) history.back(); else showDay(null); }
+    if (isOpen('hw:' + id)) { if (history.state && history.state.d === id && !history.state.top) history.back(); else { history.replaceState(null, '', '#bai-tap'); showDay(null); } }
     else { history.pushState({ d: id }, '', '#bai-tap'); showDay(id); }
     return;
   }
@@ -713,8 +713,12 @@ function render(){
   $('#penbar').hidden = lx || !Object.keys(pads).length; document.body.classList.toggle('pen', !$('#penbar').hidden); barState(); spy(true);
 }
 function route(){ const h = location.hash.slice(1); tab = h === 'bai-giang' ? 'le' : h === 'sach-bai-tap' ? 'wb' : h === 'luyen-nghe' ? 'li' : h === 'tu-vung' ? 'vo' : h === 'bai-tap' ? 'hw' : 'ho'; }
-const go = (t, h) => { tab = t; history.replaceState(null, '', '#' + h); render(); scrollTo(0, 0); };
-const visit = (t, h) => { history.pushState(null, '', '#' + h); go(t, h); }; // đi từ trang đầu, nút Back quay lại được
+/* Mỗi lần sang mục khác là một bước, nút trở lại của trình duyệt lùi từng bước. top: vào thẳng một buổi đang mở dở, không qua danh sách */
+const go = (t, h) => {
+  const d = t === 'hw' && DAYS.find(d => isOpen('hw:' + d.id)), st = d ? { d: d.id, top: 1 } : null;
+  if (t !== tab) history.pushState(st, '', '#' + h); tab = t; render(); scrollTo(0, 0);
+};
+const visit = go;
 $('#tabHo').onclick = () => go('ho', 'trang-dau');
 $('#hin').onclick = () => visit('le', 'bai-giang');
 $('#tabLe').onclick = () => go('le', 'bai-giang');
