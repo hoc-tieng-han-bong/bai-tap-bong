@@ -16,7 +16,7 @@ function hello(){
 }
 function labels(){
   $('#here').innerHTML = `<small>Phong đang ở đây</small><b>Bài ${cur} · ${L[cur-1][0]}</b><span>${L[cur-1][1]}</span>`;
-  $('#now').textContent = `Phong đang học bài ${cur}/30: ${L[cur-1][1]}`; $('#back').disabled = cur === 1; $('#next').disabled = cur === 30;
+  $('#now').textContent = `Phong đang học bài ${cur}/30: ${L[cur-1][1]}`; $('#next').textContent = `Đã học xong bài ${cur} ›`; $('#back').disabled = cur === 1; $('#next').disabled = cur === 30;
   const bar = $('#chibar'), was = bar.hidden; bar.hidden = !(Lec().teacher && Lec().teacher()); if (scene3 && was !== bar.hidden) scene3.size(); $('#hin').hidden = !Lec().signed || Lec().signed();
   tasksHtml(); window.Lich && Lich.draw(); $('#hgo').textContent = info.task.btn;
 }

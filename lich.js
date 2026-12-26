@@ -25,7 +25,7 @@ function html(){
     const c = [k < today ? 'cu' : '', k === today ? 'nay' : '', ok ? 'ok' : '', sel ? 'hen' : ''].filter(Boolean).join(' '), say = `${dm(new Date(y, mo, d))}${ok ? ', đã học' : ''}${k === nk ? ', có hẹn học' : ''}`;
     g += T ? `<button data-c="day" data-k="${k}" class="${c}" aria-label="${say}"${pop === 'hen' && k < today ? ' disabled' : ''}>${d}</button>` : `<span class="${c}" aria-label="${say}">${d}</span>`;
   }
-  const when = on ? ['Đang trong giờ học', `Bắt đầu lúc ${hm(on)}`] : n ? ['Hẹn học buổi tới', `${hm(n)}, ${nk === today ? 'hôm nay' : dm(new Date(n))}`] : ['Buổi tới', inside() ? 'Chưa hẹn giờ' : 'Nhập mã để xem'];
+  const when = on ? ['Đang trong giờ học', `Bắt đầu lúc ${hm(on)}`] : n ? ['Lịch buổi học sau', `${hm(n)}, ${nk === today ? 'hôm nay' : dm(new Date(n))}`] : ['Buổi tới', inside() ? 'Chưa hẹn giờ' : 'Nhập mã để xem'];
   const meet = p.url ? `<a class="lb" href="${p.url}" target="_blank" rel="noopener">Vào Google Meet</a>` : T ? '<button class="lb" data-c="link">Gắn link Meet</button>' : '';
   let h = `<div class="lkinh${pop ? ' yen' : ''}"><div class="lthang"><h2><span>Tháng ${mo+1}${y !== now.getFullYear() ? '/'+y : ''}<small>đã học ${count} buổi</small></span><button data-c="truoc" aria-label="Tháng trước">‹</button><button data-c="sau" aria-label="Tháng sau">›</button></h2><div class="lg">${g}</div></div>
     <div class="lhen"><small>${when[0]}</small><b>${when[1]}</b><div class="lnut">${meet}${T ? `<button class="lb mo" data-c="dat">${n ? 'Đổi lịch' : 'Đặt lịch'}</button>` : ''}</div></div></div>`;
