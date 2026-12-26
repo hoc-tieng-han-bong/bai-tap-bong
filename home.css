@@ -1,7 +1,7 @@
 /* Trang đầu */
 #home{display:block}.hero{position:relative;overflow:hidden;background:linear-gradient(#251d55,#a4548f 34%,#2d5b73 48%);min-height:calc(100vh - 60px)}
 .gl{display:block;width:100%;height:100%;cursor:grab;user-select:none;-webkit-user-select:none}
-.hi{position:absolute;z-index:2;pointer-events:none;left:44px;top:26px;color:#fff;max-width:min(600px,calc(100% - 40px));text-shadow:0 1px 12px rgba(30,20,70,.55)}
+.hi{position:absolute;z-index:2;pointer-events:none;left:var(--lx,44px);top:22px;color:#fff;max-width:min(600px,calc(100% - 40px));text-shadow:0 1px 12px rgba(30,20,70,.55)}
 .hi h1{font-size:clamp(26px,2.4vw,36px);line-height:1.2;margin:0;letter-spacing:-.015em}.hi p{margin:8px 0 0;font-size:clamp(14px,1.3vw,17px)}
 .here,.goal,.tip{position:absolute;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap}
 .here,.goal{z-index:2;text-align:center;transition:opacity .5s;opacity:0}
@@ -20,7 +20,7 @@
 .chibar{max-width:940px;margin:auto;padding:9px 20px;display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:600}.chibar span{flex:1}.chibar button{border:1px solid var(--line2);background:#fff;border-radius:10px;min-height:42px;padding:0 14px;font-weight:600;font-size:14px;white-space:nowrap}.chibar button:disabled{opacity:.4;cursor:default}
 body.home .wrap,body.home #toTop{display:none!important}
 /* lịch học: kính trong suốt, trôi nhẹ */
-.lich{position:absolute;z-index:3;left:44px;top:128px;display:flex;align-items:flex-start;gap:14px;font-variant-numeric:tabular-nums}
+.lich{position:absolute;z-index:3;left:var(--lx,44px);top:110px;display:flex;align-items:flex-start;gap:14px;font-variant-numeric:tabular-nums}
 .lkinh{position:relative;width:318px;padding:16px 18px 18px;color:#fff;border-radius:26px;border:1px solid rgba(255,255,255,.5);background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.06) 45%,rgba(255,255,255,.16)),rgba(58,52,140,.46);box-shadow:inset 0 1px 14px rgba(255,255,255,.35),0 14px 34px rgba(20,12,60,.28);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);text-shadow:0 1px 5px rgba(30,20,70,.6);animation:noi 6s ease-in-out infinite}
 @keyframes noi{50%{transform:translateY(-6px)}}.lkinh.yen,.lpop{animation:none}
 .lich button,.lich a,.lich input{font:inherit;color:inherit;text-shadow:inherit}.lich button{border:0;background:none;padding:0;cursor:pointer}.lich :focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -34,7 +34,7 @@ body.home .wrap,body.home #toTop{display:none!important}
 .lgio{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.lich .lgio button{height:38px;border-radius:14px;background:rgba(255,255,255,.17);font-size:14px}.lich .lgio button[aria-pressed=true]{background:#fff;color:#3b2f86;font-weight:700;text-shadow:none}
 .lkhac{display:flex;align-items:center;justify-content:space-between;margin:9px 0 11px;font-size:14px}.lkhac input,.llink{border:0;border-radius:14px;height:38px;padding:0 10px;background:rgba(255,255,255,.17);font-size:14px;color-scheme:dark}.lich .lkhac.co input,.lich .llink{background:#fff;color:#2B2350;text-shadow:none;color-scheme:light}.llink{width:100%;margin-bottom:10px}
 .lphu{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin-top:6px}.lich .lphu button{font-size:13.5px;min-height:36px;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:1199px){.hi{left:24px}.lich{left:24px}.lich .lkinh{width:270px;padding:14px 12px 16px}.lich .lpop{width:250px}.lthang h2 small{font-size:12px;margin-left:5px;white-space:nowrap}.lthang h2 button{width:28px}}@media(min-width:701px) and (max-width:1199px){#home .chibar{top:64px}}
+@media(max-width:1199px){.lich .lkinh{width:270px;padding:14px 12px 16px}.lich .lpop{width:250px}.lthang h2 small{font-size:12px;margin-left:5px;white-space:nowrap}.lthang h2 button{width:28px}}@media(min-width:701px) and (max-width:1199px){#home .chibar{top:64px}}
 /* màn hình hẹp hoặc dọc: lịch nằm ngay dưới núi */
 .duoi .lich{position:static;flex-wrap:wrap;justify-content:center;padding:18px 20px 26px;background:linear-gradient(#2b5a72,#3a3270)}.duoi.ngay .lich{background:linear-gradient(#5fae4c,#3f8f6c)}.duoi .lich .lkinh{animation:none}
 @media(min-width:701px){.duoi .lich .lkinh:first-child{width:min(640px,100%);display:flex;gap:26px;align-items:center;padding:16px 22px}.duoi .lthang{flex:1.2}.duoi .lhen{flex:1;border:0;margin:0;padding:0}}
